@@ -1,0 +1,113 @@
+syntax = "proto3";
+
+package vaqike.catalog.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/timestamp.proto";
+
+enum MediaType {
+  MEDIA_TYPE_UNSPECIFIED = 0;
+  MEDIA_TYPE_AUDIO = 1;
+  MEDIA_TYPE_VIDEO = 2;
+}
+
+enum MediaStatus {
+  MEDIA_STATUS_UNSPECIFIED = 0;
+  MEDIA_STATUS_PENDING_UPLOAD = 1;
+  MEDIA_STATUS_PROCESSING = 2;
+  MEDIA_STATUS_READY = 3;
+  MEDIA_STATUS_FAILED = 4;
+}
+
+message MediaItem {
+  string id = 1; // UUIDv7
+  string title = 2;
+  MediaType type = 3;
+  MediaStatus status = 4;
+
+  string artist_id = 5;
+  string artist_name = 6;
+  optional string album_id = 7;
+  optional string album_title = 8;
+
+  repeated string categories = 9;
+  google.protobuf.Duration duration = 10; // duration_ms
+
+  // Route from MINIO (e.g "hls/<id>/master.m3u8" or "audio/<id>/source.mp3/4").
+  // Only push when status == MEDIA_STATUS_READY
+  string manifest_object_key = 11;
+  optional string thumbnail_object_key = 12;
+
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp updated_at = 14;
+}
+
+// RPCs
+message CreateMediaItemRequest {
+  string title = 1;
+  MediaType type = 2;
+  string artist_id = 3;
+  string artist_name = 4;
+  optional string album_id = 5;
+  optional string album_title = 6;
+  repeated string categories = 7;
+}
+
+message CreateMediaItemResponse {
+  MediaItem item = 1;
+  // pre-signed URL
+  string upload_url = 2;
+}
+
+message GetMediaItemRequest {
+  string id = 1;
+}
+
+message GetMediaItemResponse {
+  MediaItem item = 1;
+}
+
+message ListMediaItemsRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+  optional MediaType type_filter = 3;
+  optional string category_filter = 4;
+  optional string artist_id_filter = 5;
+}
+
+message ListMediaItemsResponse {
+  repeated MediaItem items = 1;
+  string next_page_token = 2;
+}
+
+message UpdateMediaStatusRequest {
+  string id = 1;
+  MediaStatus status = 2;
+  google.protobuf.Duration duration = 3;
+  string manifest_object_key = 4;
+  optional string thumbnail_object_key = 5;
+}
+
+message UpdateMediaStatusResponse {
+  MediaItem item = 1;
+}
+
+message UpdateMediaMetadataRequest {
+  MediaItem item = 1;
+  google.protobuf.FieldMask update_mask = 2;
+}
+
+message UpdateMediaMetadataResponse {
+  MediaItem item = 1;
+}
+
+service CatalogService {
+  rpc CreateMediaItem(CreateMediaItemRequest) returns (CreateMediaItemResponse);
+  rpc GetMediaItem(GetMediaItemRequest) returns (GetMediaItemResponse);
+  rpc ListMediaItems(ListMediaItemsRequest) returns (ListMediaItemsResponse);
+  rpc UpdateMediaMetadata(UpdateMediaMetadataRequest) returns (UpdateMediaMetadataResponse);
+
+  rpc UpdateMediaStatus(UpdateMediaStatusRequest) returns (UpdateMediaStatusResponse);
+}
+
