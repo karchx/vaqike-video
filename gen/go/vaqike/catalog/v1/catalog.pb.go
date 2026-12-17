@@ -146,6 +146,7 @@ type MediaItem struct {
 	ThumbnailObjectKey *string                `protobuf:"bytes,12,opt,name=thumbnail_object_key,json=thumbnailObjectKey,proto3,oneof" json:"thumbnail_object_key,omitempty"`
 	CreatedAt          *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt          *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	ErrorMessage       *string                `protobuf:"bytes,15,opt,name=error_message,json=errorMessage,proto3,oneof" json:"error_message,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -278,6 +279,13 @@ func (x *MediaItem) GetUpdatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *MediaItem) GetErrorMessage() string {
+	if x != nil && x.ErrorMessage != nil {
+		return *x.ErrorMessage
+	}
+	return ""
+}
+
 // RPCs
 type CreateMediaItemRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -288,6 +296,7 @@ type CreateMediaItemRequest struct {
 	AlbumId       *string                `protobuf:"bytes,5,opt,name=album_id,json=albumId,proto3,oneof" json:"album_id,omitempty"`
 	AlbumTitle    *string                `protobuf:"bytes,6,opt,name=album_title,json=albumTitle,proto3,oneof" json:"album_title,omitempty"`
 	Categories    []string               `protobuf:"bytes,7,rep,name=categories,proto3" json:"categories,omitempty"`
+	ContentType   string                 `protobuf:"bytes,8,opt,name=content_type,json=contentType,proto3" json:"content_type,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -369,6 +378,13 @@ func (x *CreateMediaItemRequest) GetCategories() []string {
 		return x.Categories
 	}
 	return nil
+}
+
+func (x *CreateMediaItemRequest) GetContentType() string {
+	if x != nil {
+		return x.ContentType
+	}
+	return ""
 }
 
 type CreateMediaItemResponse struct {
@@ -647,6 +663,7 @@ type UpdateMediaStatusRequest struct {
 	Duration           *durationpb.Duration   `protobuf:"bytes,3,opt,name=duration,proto3" json:"duration,omitempty"`
 	ManifestObjectKey  string                 `protobuf:"bytes,4,opt,name=manifest_object_key,json=manifestObjectKey,proto3" json:"manifest_object_key,omitempty"`
 	ThumbnailObjectKey *string                `protobuf:"bytes,5,opt,name=thumbnail_object_key,json=thumbnailObjectKey,proto3,oneof" json:"thumbnail_object_key,omitempty"`
+	ErrorMessage       *string                `protobuf:"bytes,6,opt,name=error_message,json=errorMessage,proto3,oneof" json:"error_message,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -712,6 +729,13 @@ func (x *UpdateMediaStatusRequest) GetManifestObjectKey() string {
 func (x *UpdateMediaStatusRequest) GetThumbnailObjectKey() string {
 	if x != nil && x.ThumbnailObjectKey != nil {
 		return *x.ThumbnailObjectKey
+	}
+	return ""
+}
+
+func (x *UpdateMediaStatusRequest) GetErrorMessage() string {
+	if x != nil && x.ErrorMessage != nil {
+		return *x.ErrorMessage
 	}
 	return ""
 }
@@ -860,7 +884,7 @@ var File_vaqike_catalog_v1_catalog_proto protoreflect.FileDescriptor
 
 const file_vaqike_catalog_v1_catalog_proto_rawDesc = "" +
 	"\n" +
-	"\x1fvaqike/catalog/v1/catalog.proto\x12\x11vaqike.catalog.v1\x1a\x1egoogle/protobuf/duration.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x89\x05\n" +
+	"\x1fvaqike/catalog/v1/catalog.proto\x12\x11vaqike.catalog.v1\x1a\x1egoogle/protobuf/duration.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc5\x05\n" +
 	"\tMediaItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x120\n" +
@@ -882,10 +906,12 @@ const file_vaqike_catalog_v1_catalog_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtB\v\n" +
+	"updated_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12(\n" +
+	"\rerror_message\x18\x0f \x01(\tH\x03R\ferrorMessage\x88\x01\x01B\v\n" +
 	"\t_album_idB\x0e\n" +
 	"\f_album_titleB\x17\n" +
-	"\x15_thumbnail_object_key\"\xa1\x02\n" +
+	"\x15_thumbnail_object_keyB\x10\n" +
+	"\x0e_error_message\"\xc4\x02\n" +
 	"\x16CreateMediaItemRequest\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x120\n" +
 	"\x04type\x18\x02 \x01(\x0e2\x1c.vaqike.catalog.v1.MediaTypeR\x04type\x12\x1b\n" +
@@ -897,7 +923,8 @@ const file_vaqike_catalog_v1_catalog_proto_rawDesc = "" +
 	"albumTitle\x88\x01\x01\x12\x1e\n" +
 	"\n" +
 	"categories\x18\a \x03(\tR\n" +
-	"categoriesB\v\n" +
+	"categories\x12!\n" +
+	"\fcontent_type\x18\b \x01(\tR\vcontentTypeB\v\n" +
 	"\t_album_idB\x0e\n" +
 	"\f_album_title\"j\n" +
 	"\x17CreateMediaItemResponse\x120\n" +
@@ -921,14 +948,16 @@ const file_vaqike_catalog_v1_catalog_proto_rawDesc = "" +
 	"\x11_artist_id_filter\"t\n" +
 	"\x16ListMediaItemsResponse\x122\n" +
 	"\x05items\x18\x01 \x03(\v2\x1c.vaqike.catalog.v1.MediaItemR\x05items\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x99\x02\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xd5\x02\n" +
 	"\x18UpdateMediaStatusRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x126\n" +
 	"\x06status\x18\x02 \x01(\x0e2\x1e.vaqike.catalog.v1.MediaStatusR\x06status\x125\n" +
 	"\bduration\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\bduration\x12.\n" +
 	"\x13manifest_object_key\x18\x04 \x01(\tR\x11manifestObjectKey\x125\n" +
-	"\x14thumbnail_object_key\x18\x05 \x01(\tH\x00R\x12thumbnailObjectKey\x88\x01\x01B\x17\n" +
-	"\x15_thumbnail_object_key\"M\n" +
+	"\x14thumbnail_object_key\x18\x05 \x01(\tH\x00R\x12thumbnailObjectKey\x88\x01\x01\x12(\n" +
+	"\rerror_message\x18\x06 \x01(\tH\x01R\ferrorMessage\x88\x01\x01B\x17\n" +
+	"\x15_thumbnail_object_keyB\x10\n" +
+	"\x0e_error_message\"M\n" +
 	"\x19UpdateMediaStatusResponse\x120\n" +
 	"\x04item\x18\x01 \x01(\v2\x1c.vaqike.catalog.v1.MediaItemR\x04item\"\x8b\x01\n" +
 	"\x1aUpdateMediaMetadataRequest\x120\n" +

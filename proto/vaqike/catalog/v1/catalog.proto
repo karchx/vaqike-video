@@ -41,6 +41,8 @@ message MediaItem {
 
   google.protobuf.Timestamp created_at = 13;
   google.protobuf.Timestamp updated_at = 14;
+  
+  optional string error_message = 15;
 }
 
 // RPCs
@@ -52,6 +54,7 @@ message CreateMediaItemRequest {
   optional string album_id = 5;
   optional string album_title = 6;
   repeated string categories = 7;
+  string content_type = 8;
 }
 
 message CreateMediaItemResponse {
@@ -87,6 +90,7 @@ message UpdateMediaStatusRequest {
   google.protobuf.Duration duration = 3;
   string manifest_object_key = 4;
   optional string thumbnail_object_key = 5;
+  optional string error_message = 6;
 }
 
 message UpdateMediaStatusResponse {
