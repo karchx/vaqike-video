@@ -1,7 +1,7 @@
 #include "include/queue.h"
 
 Queue::Queue(size_t max_size) : max_size_(max_size), eof_(false) {
-    printf("Init queue %ld", max_size_);
+    printf("Init queue %ld\n", max_size_);
 }
 
 Queue::~Queue() {

@@ -1,34 +1,44 @@
 #include "include/encoder.h"
+#include <libavcodec/avcodec.h>
 
-Encoder::Encoder(int width, int heigth, AVPixelFormat pix_fmt, int bitrate, AVRational time_base, AVRational framerate) {
+Encoder::Encoder(int width, int heigth, AVPixelFormat pix_fmt, int bitrate, AVRational time_base, AVRational framerate, bool global_header, int hls_time_sec) {
     const AVCodec* codec = avcodec_find_encoder_by_name("libx264");
     if (!codec) throw std::runtime_error("Encoder libx264 not found");
 
     ctx_ = avcodec_alloc_context3(codec);
     if (!ctx_) throw std::runtime_error("Error creating an AVCodecContext");
-    ctx_->thread_count = 2;
-    av_opt_set(ctx_->priv_data, "preset", "medium", 0);
-    av_opt_set(ctx_->priv_data, "crf", "23", 0);
-    // av_opt_set(ctx_->priv_data, "preset", "ultrafast", 0);
 
-    ctx_->width = width;
+    ctx_->width = width; 
     ctx_->height = heigth;
     ctx_->time_base = time_base;
     ctx_->framerate = framerate;
     ctx_->pix_fmt = pix_fmt;
-    ctx_->bit_rate = bitrate;
 
-    if (ctx_->flags & AVFMT_GLOBALHEADER) {
+    // RATE CONTROL FOR STREAM (VBV)
+    ctx_->bit_rate = bitrate;
+    ctx_->rc_max_rate = bitrate;
+    ctx_->rc_buffer_size = bitrate * 2;
+
+    // GOP PIN
+    int fps = (framerate.den > 0 && framerate.num > 0) ? (framerate.num / framerate.den) : 30;
+    ctx_->gop_size = fps * hls_time_sec;
+    ctx_->keyint_min = fps * hls_time_sec;
+
+    ctx_->thread_count = 4;
+    av_opt_set(ctx_->priv_data, "preset", "veryfast", 0);
+    av_opt_set(ctx_->priv_data, "sc_threshold", "0", 0);
+
+    if (global_header) {
         ctx_->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
     }
 
     if (avcodec_open2(ctx_, codec, nullptr) < 0) {
         avcodec_free_context(&ctx_);
-        throw std::runtime_error("Error creating encoder");
+        throw std::runtime_error("Error opening video encoder");
     }
 }
 
-Encoder::Encoder(const std::string& codec_name, int sample_rate, const AVChannelLayout& ch_layout, AVSampleFormat sample_fmt, int bitrate, AVRational time_base) {
+Encoder::Encoder(const std::string& codec_name, int sample_rate, const AVChannelLayout& ch_layout, AVSampleFormat sample_fmt, int bitrate, AVRational time_base, bool global_header) {
     const AVCodec* codec = avcodec_find_encoder_by_name(codec_name.c_str());
     if (!codec) throw std::runtime_error("Encoder " + codec_name + " not found");
 
@@ -42,7 +52,7 @@ Encoder::Encoder(const std::string& codec_name, int sample_rate, const AVChannel
 
     av_channel_layout_copy(&ctx_->ch_layout, &ch_layout);
 
-    if (ctx_->flags & AVFMT_GLOBALHEADER) {
+    if (global_header) {
         ctx_->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
     }
 

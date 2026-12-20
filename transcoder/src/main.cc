@@ -1,5 +1,10 @@
 #include <iostream>
+#include <string>
 #include <thread>
+#include <sys/ioctl.h>
+#include <unistd.h>
+#include <filesystem>
+#include <getopt.h>
 
 #include "include/demuxer.h"
 #include "include/decoder.h"
@@ -9,20 +14,61 @@
 #include "include/encoder.h"
 #include "include/muxer.h"
 
+namespace fs = std::filesystem;
+
 void AudioWorker(Queue& input_queue, Encoder* encoder, Muxer* muxer, int stream_index, AVCodecContext* dec_ctx);
 
 void VideoWorker(Queue& input_queue, Encoder* encoder, Muxer* muxer, int stream_index, int in_width,
                 int in_height, AVPixelFormat in_fmt);
 
 
-int main() {
-    Demuxer demuxer("1.mp4");
-    Decoder video_decoder(demuxer.GetVideoCodecParameters());
+struct AppConfig {
+    std::string input = "1.mp4";
+    std::string output = "out/playlist.m3u8";
+};
+
+AppConfig ParseArgs(int argc, char **argv) {
+    AppConfig cfg;
+    const option long_opts[] {
+        {"input", required_argument, nullptr, 'i'},
+        {"output", required_argument, nullptr, 'o'},
+        {nullptr, 0, nullptr, 0},
+    };
+
+    int opt;
+    while ((opt = getopt_long(argc, argv, "i:o", long_opts, nullptr)) != -1) {
+        switch (opt) {
+            case 'i': cfg.input = optarg; break;
+            case 'o': cfg.output = optarg; break;
+            default:
+                std::cerr << "Use: " << argv[0] << "--input <file|url> --output <out.m3u8>\n";
+                std::exit(1);
+        }
+    }
+    return cfg;
+}
+
+int main(int argc, char* argv[]) {
+    AppConfig cfg = ParseArgs(argc, argv);
+
+    Demuxer demuxer(cfg.input);
+    AVCodecParameters* v_par = demuxer.GetVideoCodecParameters();
+    int native_width = v_par->width;
+    int native_height = v_par->height;
+    int64_t native_bitrate = (v_par->bit_rate >0)
+        ? v_par->bit_rate
+        : static_cast<int64_t>(native_width) * native_height * 4;
+
+
+    Decoder video_decoder(v_par);
+    fs::create_directories(fs::path(cfg.output).parent_path());
+    Muxer muxer(cfg.output);
+    bool needs_global_header = muxer.NeedsGlobalHeader();
 
     AVRational src_time_base = demuxer.GetTimeBase();
     AVRational src_framerate = demuxer.GetFrameRate();
 
-    Encoder video_encoder(640, 360, AV_PIX_FMT_YUV420P, 1000000, src_time_base, src_framerate);
+    Encoder video_encoder(native_width, native_height, AV_PIX_FMT_YUV420P, native_bitrate, src_time_base, src_framerate, needs_global_header);
 
     std::unique_ptr<Decoder> audio_decoder;
     std::unique_ptr<Encoder> audio_encoder;
@@ -40,11 +86,11 @@ int main() {
             dec_ctx->ch_layout,
             AV_SAMPLE_FMT_FLTP,
             128000,
-            audio_time_base
+            audio_time_base,
+            needs_global_header
         );
     }
 
-    Muxer muxer("output_360p.mp4");
     int video_stream_idx = muxer.AddStream(video_encoder.GetContext());
     int audio_stream_idx = -1;
 
@@ -52,7 +98,7 @@ int main() {
         audio_stream_idx = muxer.AddStream(audio_encoder->GetContext());
     }
 
-    muxer.WriteHeader();
+    muxer.WriteHeader(false);
 
     Queue q_360p_video;
     Queue q_360p_audio;
@@ -96,7 +142,7 @@ int main() {
     // flush video
     video_decoder.SendPacket(nullptr);
     while (video_decoder.ReceiveFrame(frame)) {
-        // q_360p_video.Push(av_frame_clone(frame));
+        q_360p_video.Push(av_frame_clone(frame));
         av_frame_unref(frame);
     }
 
@@ -104,7 +150,7 @@ int main() {
     if (audio_decoder) {
         audio_decoder->SendPacket(nullptr);
         while (audio_decoder->ReceiveFrame(frame)) {
-            // q_360p_audio.Push(av_frame_clone(frame));
+            q_360p_audio.Push(av_frame_clone(frame));
             av_frame_unref(frame);
         }
     }
@@ -130,12 +176,15 @@ void VideoWorker(Queue& input_queue, Encoder* encoder, Muxer* muxer, int stream_
                   encoder_ctx->width, encoder_ctx->height, encoder_ctx->pix_fmt);
 
     AVPacket* pkt = av_packet_alloc();
+    bool needs_scaling = (in_width != encoder_ctx->width) ||
+                         (in_height != encoder_ctx->height) ||
+                         (in_fmt != encoder_ctx->pix_fmt);
 
     while(true) {
         AVFrame *frame = input_queue.Pop();
         if (!frame) break; // EOF signal
         
-        AVFrame* scaled_frame = scaler.Scale(frame);
+        AVFrame* scaled_frame = needs_scaling ? scaler.Scale(frame) : frame;
         if (scaled_frame) {
             scaled_frame->pts = frame->pts;
             
@@ -147,7 +196,9 @@ void VideoWorker(Queue& input_queue, Encoder* encoder, Muxer* muxer, int stream_
                 }
             }
 
-            av_frame_free(&scaled_frame);
+            if (needs_scaling) {
+                av_frame_free(&scaled_frame);
+            }
         }
 
         av_frame_free(&frame);

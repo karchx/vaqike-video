@@ -16,8 +16,12 @@ public:
     Muxer(const std::string& filename);
     ~Muxer();
 
+    bool NeedsGlobalHeader() const {
+        return fmt_ctx_ && (fmt_ctx_->oformat->flags & AVFMT_GLOBALHEADER);
+    }
+
     int AddStream(AVCodecContext* enc_ctx);
-    void WriteHeader();
+    void WriteHeader(bool is_live = false);
 
     void WritePacket(AVPacket* pkt, AVRational encoder_time_base, int stream_index);
     void WriteTrailer();

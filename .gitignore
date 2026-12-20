@@ -1,3 +1,4 @@
 bazel-*
 *.mp4
 .env
+transcoder/out

@@ -1,7 +1,16 @@
 #include "include/muxer.h"
+#include <libavformat/avformat.h>
+#include <libavutil/dict.h>
+
+bool ends_with(std::string const &value, std::string const &ending) 
+{
+    if (ending.size() > value.size()) return false;
+    return std::equal(ending.rbegin(), ending.rend(), value.rbegin());
+}
 
 Muxer::Muxer(const std::string& filename) {
-    avformat_alloc_output_context2(&fmt_ctx_, nullptr, nullptr, filename.c_str());
+    const char* format_name = ends_with(filename, ".m3u8") ? "hls" : nullptr;
+    avformat_alloc_output_context2(&fmt_ctx_, nullptr, format_name, filename.c_str());
     if (!fmt_ctx_) throw std::runtime_error("Failed create AVFormatContext");
 }
 
@@ -28,15 +37,32 @@ int Muxer::AddStream(AVCodecContext* enc_ctx) {
     return stream->index;
 }
 
-void Muxer::WriteHeader() {
+void Muxer::WriteHeader(bool is_live) {
     if (!(fmt_ctx_->oformat->flags & AVFMT_NOFILE)) {
         if(avio_open(&fmt_ctx_->pb, fmt_ctx_->url, AVIO_FLAG_WRITE) < 0) {
             throw std::runtime_error("Error opening output file");
         }
     }
+
+    AVDictionary* opts = nullptr;
+    if (std::string(fmt_ctx_->oformat->name) == "hls") {
+        av_dict_set(&opts, "hls_time", "4", 0);
+        av_dict_set(&opts, "hls_segment_type", "fmp4", 0);
+        av_dict_set(&opts, "hls_fmp4_init_filename", "init.mp4", 0);
+
+        if (is_live) {
+            av_dict_set(&opts, "hls_list_size", "5", 0);
+            av_dict_set(&opts, "hls_flags", "delete_segments", 0);
+        } else {
+            av_dict_set(&opts, "hls_playlist_type", "vod", 0);
+        }
+    }
+
+    int ret = avformat_write_header(fmt_ctx_, &opts);
+    av_dict_free(&opts);
     
-    if (avformat_write_header(fmt_ctx_, nullptr) < 0) {
-        throw std::runtime_error("Error writing MP4 header");
+    if (ret < 0) {
+        throw std::runtime_error("Error writing header");
     }
 }
 
