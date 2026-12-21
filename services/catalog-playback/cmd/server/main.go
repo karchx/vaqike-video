@@ -5,14 +5,11 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
-	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
-	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
 	"github.com/jackc/pgx/v5/pgxpool"
 	catalogv1 "github.com/karchx/vaqike/gen/go/vaqike/catalog/v1"
 	"github.com/karchx/vaqike/services/catalog-playback/internal/service"
@@ -57,21 +54,6 @@ func run(ctx context.Context, logger *slog.Logger) error {
 
 	catalogService := service.NewCatalogService(db, minioClient, logger)
 
-	r := chi.NewRouter()
-	r.Use(middleware.RequestID)
-	r.Use(middleware.Recoverer)
-	r.Use(middleware.Timeout(15 * time.Second))
-
-	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		w.Write([]byte("ok"))
-	})
-
-	httpSrv := &http.Server{
-		Addr:    ":8080",
-		Handler: r,
-	}
-
 	grpcSrv := grpc.NewServer()
 	healthServer := health.NewServer()
 	healthpb.RegisterHealthServer(grpcSrv, healthServer)
@@ -82,14 +64,6 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	}
 
 	g, gCtx := errgroup.WithContext(ctx)
-
-	g.Go(func() error {
-		logger.Info("initialize http server", "addr", httpSrv.Addr)
-		if err := httpSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			return err
-		}
-		return nil
-	})
 
 	g.Go(func() error {
 		lis, err := net.Listen("tcp", ":50051")
@@ -122,7 +96,7 @@ func run(ctx context.Context, logger *slog.Logger) error {
 			logger.Warn("gRPC graceful stop timeout out, forcing stop")
 			grpcSrv.Stop()
 		}
-		return httpSrv.Shutdown(shutdownCtx)
+		return nil
 	})
 
 	return g.Wait()
