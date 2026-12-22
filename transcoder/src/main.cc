@@ -36,7 +36,7 @@ AppConfig ParseArgs(int argc, char **argv) {
     };
 
     int opt;
-    while ((opt = getopt_long(argc, argv, "i:o", long_opts, nullptr)) != -1) {
+    while ((opt = getopt_long(argc, argv, "i:o:", long_opts, nullptr)) != -1) {
         switch (opt) {
             case 'i': cfg.input = optarg; break;
             case 'o': cfg.output = optarg; break;
@@ -55,7 +55,7 @@ int main(int argc, char* argv[]) {
     AVCodecParameters* v_par = demuxer.GetVideoCodecParameters();
     int native_width = v_par->width;
     int native_height = v_par->height;
-    int64_t native_bitrate = (v_par->bit_rate >0)
+    int64_t native_bitrate = (v_par->bit_rate > 0)
         ? v_par->bit_rate
         : static_cast<int64_t>(native_width) * native_height * 4;
 

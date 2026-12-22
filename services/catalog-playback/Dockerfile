@@ -17,7 +17,7 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
     go build -ldflags="-s -w" -o /bin/catalog-server ./cmd/server
 
 # --- Stage 2: Runtime ---
-FROM alpine:3.9.2
+FROM alpine:3.24.4
 
 RUN addgroup -S cetacean && adduser -S bea -G cetacean
 
