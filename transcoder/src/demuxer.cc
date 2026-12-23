@@ -45,6 +45,10 @@ int Demuxer::GetAudioStreamIndex() const {
     return audio_stream_index_;
 }
 
+int64_t Demuxer::GetDuration() const {
+    return fmt_ctx_->duration;
+}
+
 AVRational Demuxer::GetTimeBase() const {
     return fmt_ctx_->streams[video_stream_index_]->time_base;
 }

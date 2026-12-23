@@ -64,10 +64,15 @@ cc_library(
     hdrs = ["include/queue.h"],
 )
 
+cc_library(
+    name = "fsmetadata_lib",
+    hdrs = ["include/fs_metadata.h"],
+)
+
 cc_binary(
     name = "vaqike",
     srcs = ["main.cc"],
-    deps = [":demuxer_lib", ":muxer_lib", ":decoder_lib", ":encoder_lib", ":scaler_lib", ":queue_lib", ":rescale_lib"], #":libwebrtc_native"],
+    deps = [":demuxer_lib", ":muxer_lib", ":decoder_lib", ":encoder_lib", ":scaler_lib", ":queue_lib", ":rescale_lib", ":fsmetadata_lib"], #":libwebrtc_native"],
     linkopts = [
         "-lwebpdemux",
         "-lwebp",

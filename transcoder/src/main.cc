@@ -8,6 +8,7 @@
 
 #include "include/demuxer.h"
 #include "include/decoder.h"
+#include "include/fs_metadata.h"
 #include "include/queue.h"
 #include "include/scaler.h"
 #include "include/rescale.h"
@@ -24,7 +25,8 @@ void VideoWorker(Queue& input_queue, Encoder* encoder, Muxer* muxer, int stream_
 
 struct AppConfig {
     std::string input = "1.mp4";
-    std::string output = "out/playlist.m3u8";
+    std::string output = "out";
+    std::string uuid = "";
 };
 
 AppConfig ParseArgs(int argc, char **argv) {
@@ -32,14 +34,16 @@ AppConfig ParseArgs(int argc, char **argv) {
     const option long_opts[] {
         {"input", required_argument, nullptr, 'i'},
         {"output", required_argument, nullptr, 'o'},
+        {"uuid", required_argument, nullptr, 'u'},
         {nullptr, 0, nullptr, 0},
     };
 
     int opt;
-    while ((opt = getopt_long(argc, argv, "i:o:", long_opts, nullptr)) != -1) {
+    while ((opt = getopt_long(argc, argv, "i:o:u:", long_opts, nullptr)) != -1) {
         switch (opt) {
             case 'i': cfg.input = optarg; break;
             case 'o': cfg.output = optarg; break;
+            case 'u': cfg.uuid = optarg; break;
             default:
                 std::cerr << "Use: " << argv[0] << "--input <file|url> --output <out.m3u8>\n";
                 std::exit(1);
@@ -58,11 +62,12 @@ int main(int argc, char* argv[]) {
     int64_t native_bitrate = (v_par->bit_rate > 0)
         ? v_par->bit_rate
         : static_cast<int64_t>(native_width) * native_height * 4;
+    int64_t duration = demuxer.GetDuration();
 
 
     Decoder video_decoder(v_par);
-    fs::create_directories(fs::path(cfg.output).parent_path());
-    Muxer muxer(cfg.output);
+    fs::create_directories(cfg.output);
+    Muxer muxer(cfg.output + "/master.m3u8");
     bool needs_global_header = muxer.NeedsGlobalHeader();
 
     AVRational src_time_base = demuxer.GetTimeBase();
@@ -161,6 +166,15 @@ int main(int argc, char* argv[]) {
     if (t_audio) t_audio->join();
 
     muxer.WriteTrailer();
+    std::string manifest_object_key = "processed/" + cfg.uuid + "/master.m3u8";
+    Metadata m{
+        duration,
+            manifest_object_key,
+            "alt.jpg"
+
+    };
+    std::string out_metadata = cfg.output + "/metadata.json";
+    write_ndjson(out_metadata.c_str(), m);
 
     av_frame_free(&frame);
     av_packet_free(&packet);

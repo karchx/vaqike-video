@@ -25,6 +25,7 @@ public:
 
     int GetVideoStreamIndex() const;
     int GetAudioStreamIndex() const;
+    int64_t GetDuration() const;
     AVRational GetTimeBase() const;
     AVRational GetFrameRate() const;
     AVCodecParameters* GetVideoCodecParameters() const;
