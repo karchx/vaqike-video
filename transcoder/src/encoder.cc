@@ -1,5 +1,6 @@
 #include "include/encoder.h"
 #include <libavcodec/avcodec.h>
+#include <cmath>
 
 Encoder::Encoder(int width, int heigth, AVPixelFormat pix_fmt, int bitrate, AVRational time_base, AVRational framerate, bool global_header, int hls_time_sec) {
     const AVCodec* codec = avcodec_find_encoder_by_name("libx264");
@@ -15,17 +16,20 @@ Encoder::Encoder(int width, int heigth, AVPixelFormat pix_fmt, int bitrate, AVRa
     ctx_->pix_fmt = pix_fmt;
 
     // RATE CONTROL FOR STREAM (VBV)
-    ctx_->bit_rate = bitrate;
-    ctx_->rc_max_rate = bitrate;
-    ctx_->rc_buffer_size = bitrate * 2;
+    int64_t capped_rate = (bitrate > 0) ? bitrate : 3500000; // 3.5 Mbps TOP
+    ctx_->rc_max_rate = capped_rate;
+    ctx_->rc_buffer_size = capped_rate * 2;
 
     // GOP PIN
-    int fps = (framerate.den > 0 && framerate.num > 0) ? (framerate.num / framerate.den) : 30;
+    int fps = (framerate.den > 0 && framerate.num > 0) 
+        ? static_cast<int>(std::round(av_q2d(framerate))) 
+        : 30;
     ctx_->gop_size = fps * hls_time_sec;
     ctx_->keyint_min = fps * hls_time_sec;
 
-    ctx_->thread_count = 4;
+    ctx_->thread_count = 0;
     av_opt_set(ctx_->priv_data, "preset", "veryfast", 0);
+    av_opt_set(ctx_->priv_data, "crf", "23", 0);
     av_opt_set(ctx_->priv_data, "sc_threshold", "0", 0);
 
     if (global_header) {

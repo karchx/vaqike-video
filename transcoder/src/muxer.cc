@@ -46,7 +46,7 @@ void Muxer::WriteHeader(bool is_live) {
 
     AVDictionary* opts = nullptr;
     if (std::string(fmt_ctx_->oformat->name) == "hls") {
-        av_dict_set(&opts, "hls_time", "4", 0);
+        av_dict_set(&opts, "hls_time", "10", 0);
         av_dict_set(&opts, "hls_segment_type", "fmp4", 0);
         av_dict_set(&opts, "hls_fmp4_init_filename", "init.mp4", 0);
 
