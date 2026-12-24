@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	catalogv1 "github.com/karchx/vaqike/gen/go/vaqike/catalog/v1"
+	"github.com/karchx/vaqike/services/orchestrator/internal/client"
 	"github.com/karchx/vaqike/services/orchestrator/internal/k9s"
 )
 
@@ -22,7 +23,7 @@ type WebHookMinio struct {
 	jobBuilder      *k9s.JobBuilder
 	imageTranscoder string
 	storageCloudUrl string
-	catalogClient   catalogv1.CatalogServiceClient
+	catalogRepo     client.CatalogRepository
 }
 
 func extractMediaUUID(key string) (string, error) {
@@ -38,12 +39,12 @@ func extractMediaUUID(key string) (string, error) {
 	return id, nil
 }
 
-func New(jobBuilder *k9s.JobBuilder, catalogClient catalogv1.CatalogServiceClient, imageTranscoder, storageCloudUrl string) WebHookMinio {
+func New(jobBuilder *k9s.JobBuilder, catalogRepo client.CatalogRepository, imageTranscoder, storageCloudUrl string) WebHookMinio {
 	return WebHookMinio{
 		jobBuilder:      jobBuilder,
 		imageTranscoder: imageTranscoder,
 		storageCloudUrl: storageCloudUrl,
-		catalogClient:   catalogClient,
+		catalogRepo:     catalogRepo,
 	}
 }
 
@@ -69,26 +70,20 @@ func (wmini WebHookMinio) HandlerHook(w http.ResponseWriter, r *http.Request) {
 	urlInput := fmt.Sprintf("%s/%s", wmini.storageCloudUrl, t.Key)
 	args := []string{
 		"--input", urlInput,
-		"--output", "/out/playlist.m3u8",
+		"--output", "/out",
+		"--uuid", uuid,
 	}
 
 	_, err = wmini.jobBuilder.LaunchTranscodeJob(ctx, wmini.imageTranscoder, "vaqike", uuid, args)
 	if err != nil {
 		log.Printf("Error launch job: %v\n", err)
 		http.Error(w, "bad request", http.StatusBadRequest)
-		wmini.catalogClient.UpdateMediaStatus(ctx, &catalogv1.UpdateMediaStatusRequest{
-			Id:     uuid,
-			Status: catalogv1.MediaStatus_MEDIA_STATUS_FAILED,
-		})
+		wmini.catalogRepo.UpdateStatus(ctx, uuid, catalogv1.MediaStatus_MEDIA_STATUS_FAILED)
 		return
 	}
-	_, err = wmini.catalogClient.UpdateMediaStatus(ctx, &catalogv1.UpdateMediaStatusRequest{
-		Id:     uuid,
-		Status: catalogv1.MediaStatus_MEDIA_STATUS_PROCESSING,
-	})
-	if err != nil {
-		log.Printf("Error update media status %v\n", err)
-	}
+
+	wmini.catalogRepo.UpdateStatus(ctx, uuid, catalogv1.MediaStatus_MEDIA_STATUS_PROCESSING)
+
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("ok"))
 }

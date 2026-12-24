@@ -50,38 +50,147 @@ func New() (*JobBuilder, error) {
 	}, nil
 }
 
+func (k JobBuilder) Clientset() *kubernetes.Clientset {
+	return k.client
+}
+
 func (k JobBuilder) LaunchTranscodeJob(ctx context.Context, image, namespace, mediaUUID string, args []string) (*batchv1.Job, error) {
 	jobName := fmt.Sprintf("transcoder-%s", mediaUUID)
 
 	var backOffLimit int32 = 2
+	labels := map[string]string{
+		"app":        "transcoder",
+		"media-uuid": mediaUUID,
+	}
 
 	jobSpec := &batchv1.Job{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      jobName,
 			Namespace: namespace,
+			Labels:    labels,
 		},
 		Spec: batchv1.JobSpec{
 			TTLSecondsAfterFinished: ptr.To(int32(300)),
 			Template: v1.PodTemplateSpec{
+				ObjectMeta: metav1.ObjectMeta{
+					Labels: labels,
+				},
 				Spec: v1.PodSpec{
-					Containers: []v1.Container{
+					RestartPolicy: v1.RestartPolicyNever,
+					SecurityContext: &v1.PodSecurityContext{
+						RunAsNonRoot: ptr.To(true),
+						RunAsUser:    ptr.To(int64(10001)),
+						RunAsGroup:   ptr.To(int64(10001)),
+						FSGroup:      ptr.To(int64(10001)),
+						SeccompProfile: &v1.SeccompProfile{
+							Type: v1.SeccompProfileTypeRuntimeDefault,
+						},
+					},
+					Volumes: []v1.Volume{
 						{
-							Name:  jobName,
-							Image: image,
-							Args:  args,
-							Resources: v1.ResourceRequirements{
-								Limits: v1.ResourceList{
-									v1.ResourceCPU:    resource.MustParse("2"),
-									v1.ResourceMemory: resource.MustParse("2Gi"),
+							Name: "work-out",
+							VolumeSource: v1.VolumeSource{
+								EmptyDir: &v1.EmptyDirVolumeSource{
+									SizeLimit: resource.NewQuantity(10*1024*1024*1024, resource.BinarySI), // 10Gi max
 								},
-								Requests: v1.ResourceList{
-									v1.ResourceCPU:    resource.MustParse("500m"),
-									v1.ResourceMemory: resource.MustParse("512Mi"),
+							},
+						},
+						{
+							Name: "tmp-mc",
+							VolumeSource: v1.VolumeSource{
+								EmptyDir: &v1.EmptyDirVolumeSource{
+									SizeLimit: resource.NewQuantity(10*1024*1024, resource.BinarySI), // 10MBi max
 								},
 							},
 						},
 					},
-					RestartPolicy: v1.RestartPolicyNever,
+					InitContainers: []v1.Container{
+						{
+							Name:  jobName,
+							Image: image,
+							SecurityContext: &v1.SecurityContext{
+								AllowPrivilegeEscalation: ptr.To(false),
+								ReadOnlyRootFilesystem:   ptr.To(true),
+								Capabilities: &v1.Capabilities{
+									Drop: []v1.Capability{"ALL"},
+								},
+							},
+							VolumeMounts: []v1.VolumeMount{
+								{
+									Name:      "work-out",
+									MountPath: "/out",
+								},
+							},
+							Args: args,
+							Resources: v1.ResourceRequirements{
+								Limits: v1.ResourceList{
+									v1.ResourceCPU:    resource.MustParse("3"),
+									v1.ResourceMemory: resource.MustParse("3Gi"),
+								},
+								Requests: v1.ResourceList{
+									v1.ResourceCPU:    resource.MustParse("2"),
+									v1.ResourceMemory: resource.MustParse("1Gi"),
+								},
+							},
+						},
+					},
+					Containers: []v1.Container{
+						{
+							Name:    jobName + "-uploader",
+							Image:   "pgsty/mc:RELEASE.2026-08-04T00-00-00Z",
+							Command: []string{"/bin/sh", "-c"},
+							Args:    uploaderScriptArgs(),
+							Env: []v1.EnvVar{
+								{
+									Name:  "MEDIA_UUID",
+									Value: mediaUUID,
+								},
+								{
+									Name: "MC_HOST_minio_target",
+									ValueFrom: &v1.EnvVarSource{
+										SecretKeyRef: &v1.SecretKeySelector{
+											LocalObjectReference: v1.LocalObjectReference{
+												Name: "catalog-secrets",
+											},
+											Key: "mc-host-url",
+										},
+									},
+								},
+								{
+									Name:  "HOME",
+									Value: "/tmp",
+								},
+							},
+							VolumeMounts: []v1.VolumeMount{
+								{
+									Name:      "work-out",
+									MountPath: "/out",
+									ReadOnly:  true,
+								},
+								{
+									Name:      "tmp-mc",
+									MountPath: "/tmp",
+								},
+							},
+							SecurityContext: &v1.SecurityContext{
+								AllowPrivilegeEscalation: ptr.To(false),
+								ReadOnlyRootFilesystem:   ptr.To(true),
+								Capabilities: &v1.Capabilities{
+									Drop: []v1.Capability{"ALL"},
+								},
+							},
+							Resources: v1.ResourceRequirements{
+								Limits: v1.ResourceList{
+									v1.ResourceCPU:    resource.MustParse("500m"),
+									v1.ResourceMemory: resource.MustParse("256Mi"),
+								},
+								Requests: v1.ResourceList{
+									v1.ResourceCPU:    resource.MustParse("100m"),
+									v1.ResourceMemory: resource.MustParse("128Mi"),
+								},
+							},
+						},
+					},
 				},
 			},
 			BackoffLimit: &backOffLimit,
@@ -89,4 +198,12 @@ func (k JobBuilder) LaunchTranscodeJob(ctx context.Context, image, namespace, me
 	}
 
 	return k.client.BatchV1().Jobs(namespace).Create(ctx, jobSpec, metav1.CreateOptions{})
+}
+
+func uploaderScriptArgs() []string {
+	script := `set -e
+mc mirror --exclude "metadata.json" /out/ minio_target/media/processed/$(MEDIA_UUID)/
+mc cp /out/metadata.json minio_target/media/processed/$(MEDIA_UUID)/metadata.json
+`
+	return []string{script}
 }

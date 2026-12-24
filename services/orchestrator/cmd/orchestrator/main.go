@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"log/slog"
 	"net"
 	"net/http"
@@ -19,6 +18,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	"github.com/karchx/vaqike/services/orchestrator/internal/client"
 	"github.com/karchx/vaqike/services/orchestrator/internal/k9s"
 	"github.com/karchx/vaqike/services/orchestrator/internal/webhook"
 	"google.golang.org/grpc"
@@ -27,7 +27,6 @@ import (
 
 const (
 	_shutdownPeriod      = 15 * time.Second
-	_shutdownHardPeriod  = 3 * time.Second
 	_readinessDrainDelay = 5 * time.Second
 )
 
@@ -46,8 +45,6 @@ func run() error {
 	rootCtx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	var isShuttingDown atomic.Bool
-
 	transcoderImg, storageURL, catalogAddr := os.Getenv("IMAGE_TRANSCODER"), os.Getenv("STORAGE_URL"), os.Getenv("CATALOG_GRPC_ADDR")
 	if transcoderImg == "" || storageURL == "" || catalogAddr == "" {
 		return fmt.Errorf("missing required env vars: IMAGE_TRANSCODER, STORAGE_URL, or CATALOG_GRPC_ADDR")
@@ -57,18 +54,23 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("failed to create catalog grpc client: %w", err)
 	}
-	// Get client catalog and RPC methods
-	catalogClient := catalogv1.NewCatalogServiceClient(grpcConn)
 
 	defer func() {
 		slog.Info("closing gRPC connection")
 		_ = grpcConn.Close()
 	}()
+
+	// Get client catalog and RPC methods
+	catalogClient := catalogv1.NewCatalogServiceClient(grpcConn)
+	catalogRepo := client.NewCatalogClient(catalogClient)
+
 	jobBuilder, err := k9s.New()
 	if err != nil {
-		log.Printf("Failed to init job builder %w\n.", err)
-		os.Exit(1)
+		return fmt.Errorf("Failed to init job builder %w\n.", err)
 	}
+
+	var isShuttingDown atomic.Bool
+	webHook := webhook.New(jobBuilder, catalogRepo, transcoderImg, storageURL)
 
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
@@ -89,7 +91,6 @@ func run() error {
 		_, _ = w.Write([]byte("ready"))
 	})
 
-	webHook := webhook.New(jobBuilder, catalogClient, transcoderImg, storageURL)
 	r.Post("/webhook/minio", webHook.HandlerHook)
 
 	// Ensure in-flight requests aren't cancelled immediately on SIGTERM
@@ -119,12 +120,24 @@ func run() error {
 		}
 	}()
 
+	wg.Add(1)
+	namespace := "vaqike"
+	go func() {
+		defer wg.Done()
+		slog.Info("K8s Job watcher starting", "namespace", namespace)
+		onFinished := catalogRepo.OnJobFinished
+		if err := k9s.WatchTranscoderJobs(ongoingCtx, jobBuilder.Clientset(), namespace, onFinished); err != nil {
+			serverErrCh <- fmt.Errorf("k8s watcher failed: %w", err)
+		}
+	}()
+
 	select {
 	case <-rootCtx.Done():
 		slog.Info("received shutdown signal, initiating graceful shutdown")
 	case err := <-serverErrCh:
 		stop()
 		stopOngoing()
+		wg.Wait()
 		return err
 	}
 
@@ -139,11 +152,9 @@ func run() error {
 
 	if err := httpSrv.Shutdown(shutdownCtx); err != nil {
 		slog.Warn("graceful HTTP shutdown timed out, cancelling in-flight contexts", "error", err)
-		stopOngoing()
-		time.Sleep(_shutdownHardPeriod)
-	} else {
-		stopOngoing()
 	}
+
+	stopOngoing()
 
 	wg.Wait()
 	slog.Info("orchestrator shut down cleanly")
