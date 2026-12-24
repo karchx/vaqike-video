@@ -13,12 +13,6 @@ import (
 	"k8s.io/client-go/tools/cache"
 )
 
-type TrancodeResult struct {
-	DurationMs         int64  `json:"duration_ms"`
-	ManifestObjectKey  string `json:"manifest_object_key"`
-	ThumbnailObjectKey string `json:"thumbnail_object_key"`
-}
-
 type OnJobFinished func(ctx context.Context, mediaUUID string, succeeded bool, errMsg string)
 
 func WatchTranscoderJobs(ctx context.Context, clientset *kubernetes.Clientset, namespace string, handler OnJobFinished) error {
@@ -34,12 +28,16 @@ func WatchTranscoderJobs(ctx context.Context, clientset *kubernetes.Clientset, n
 	jobInformer := factory.Batch().V1().Jobs().Informer()
 
 	_, err := jobInformer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldJob, newObj any) {
-			job, ok := newObj.(*batchv1.Job)
-			if !ok {
+		UpdateFunc: func(oldObj, newObj any) {
+			oldJob, okOld := oldObj.(*batchv1.Job)
+			newJob, okNew := newObj.(*batchv1.Job)
+			if !okOld || !okNew {
 				return
 			}
-			evaluateJobStatus(ctx, job, handler)
+			if isJobTerminal(oldJob) || !isJobTerminal(newJob) {
+				return
+			}
+			evaluateJobStatus(ctx, newJob, handler)
 		},
 	})
 
@@ -52,6 +50,26 @@ func WatchTranscoderJobs(ctx context.Context, clientset *kubernetes.Clientset, n
 	}
 	<-ctx.Done()
 	return nil
+}
+
+func isJobTerminal(job *batchv1.Job) bool {
+	succeded, failed, _ := terminalCondition(job)
+	return succeded || failed
+}
+
+func terminalCondition(job *batchv1.Job) (succeded bool, failed bool, errMsg string) {
+	for _, cond := range job.Status.Conditions {
+		if cond.Status != v1.ConditionTrue {
+			continue
+		}
+		switch cond.Type {
+		case batchv1.JobComplete:
+			return true, false, ""
+		case batchv1.JobFailed:
+			return false, true, cond.Message
+		}
+	}
+	return false, false, ""
 }
 
 func evaluateJobStatus(ctx context.Context, job *batchv1.Job, handler OnJobFinished) {

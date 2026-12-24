@@ -9,11 +9,14 @@ import (
 )
 
 type Catalog struct {
-	ID        pgtype.UUID
-	Title     string
-	Type      string
-	Status    string
-	IsDeleted bool
-	CreatedAt pgtype.Timestamptz
-	UpdatedAt pgtype.Timestamptz
+	ID                 pgtype.UUID
+	Title              string
+	Type               string
+	Status             string
+	IsDeleted          bool
+	CreatedAt          pgtype.Timestamptz
+	UpdatedAt          pgtype.Timestamptz
+	ManifestObjectKey  pgtype.Text
+	ThumbnailObjectKey pgtype.Text
+	Duration           pgtype.Int8
 }

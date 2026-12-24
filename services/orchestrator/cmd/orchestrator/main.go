@@ -20,6 +20,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/karchx/vaqike/services/orchestrator/internal/client"
 	"github.com/karchx/vaqike/services/orchestrator/internal/k9s"
+	"github.com/karchx/vaqike/services/orchestrator/internal/storage"
 	"github.com/karchx/vaqike/services/orchestrator/internal/webhook"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -59,10 +60,12 @@ func run() error {
 		slog.Info("closing gRPC connection")
 		_ = grpcConn.Close()
 	}()
+	minioEndpoint, secretKey, accessKey := os.Getenv("MINIO_ENDPOINT"), os.Getenv("SECRET_KEY"), os.Getenv("ACCESS_KEY")
+	minioClient, err := storage.NewMinioStorage(minioEndpoint, accessKey, secretKey, false)
 
 	// Get client catalog and RPC methods
 	catalogClient := catalogv1.NewCatalogServiceClient(grpcConn)
-	catalogRepo := client.NewCatalogClient(catalogClient)
+	catalogRepo := client.NewCatalogClient(minioClient, catalogClient)
 
 	jobBuilder, err := k9s.New()
 	if err != nil {

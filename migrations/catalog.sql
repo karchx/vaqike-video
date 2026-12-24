@@ -7,3 +7,7 @@ CREATE TABLE catalog (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE catalog ADD COLUMN manifest_object_key TEXT;
+ALTER TABLE catalog ADD COLUMN thumbnail_object_key TEXT;
+ALTER TABLE catalog ADD COLUMN duration bigint;

@@ -74,6 +74,8 @@ func (wmini WebHookMinio) HandlerHook(w http.ResponseWriter, r *http.Request) {
 		"--uuid", uuid,
 	}
 
+	log.Printf("New event %s\n", uuid)
+
 	_, err = wmini.jobBuilder.LaunchTranscodeJob(ctx, wmini.imageTranscoder, "vaqike", uuid, args)
 	if err != nil {
 		log.Printf("Error launch job: %v\n", err)

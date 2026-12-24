@@ -32,7 +32,8 @@ message MediaItem {
   optional string album_title = 8;
 
   repeated string categories = 9;
-  google.protobuf.Duration duration = 10; // duration_ms
+  // duration in ms, google.protobuf.Duration
+  google.protobuf.Duration duration = 10;
 
   // Route from MINIO (e.g "hls/<id>/master.m3u8" or "audio/<id>/source.mp3/4").
   // Only push when status == MEDIA_STATUS_READY

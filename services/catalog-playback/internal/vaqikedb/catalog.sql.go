@@ -18,7 +18,7 @@ INSERT INTO catalog (
 VALUES (
     $1, $2, $3, $4, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 )
-RETURNING id, title, type, status, is_deleted, created_at, updated_at
+RETURNING id, title, type, status, is_deleted, created_at, updated_at, manifest_object_key, thumbnail_object_key, duration
 `
 
 type CreateCatalogParams struct {
@@ -44,6 +44,9 @@ func (q *Queries) CreateCatalog(ctx context.Context, arg CreateCatalogParams) (C
 		&i.IsDeleted,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ManifestObjectKey,
+		&i.ThumbnailObjectKey,
+		&i.Duration,
 	)
 	return i, err
 }
@@ -66,7 +69,7 @@ func (q *Queries) DeleteCatalog(ctx context.Context, arg DeleteCatalogParams) er
 }
 
 const getCatalog = `-- name: GetCatalog :one
-SELECT id, title, type, status, is_deleted, created_at, updated_at FROM catalog
+SELECT id, title, type, status, is_deleted, created_at, updated_at, manifest_object_key, thumbnail_object_key, duration FROM catalog
 WHERE id = $1 
 AND is_deleted = FALSE
 LIMIT 1
@@ -83,12 +86,15 @@ func (q *Queries) GetCatalog(ctx context.Context, id pgtype.UUID) (Catalog, erro
 		&i.IsDeleted,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ManifestObjectKey,
+		&i.ThumbnailObjectKey,
+		&i.Duration,
 	)
 	return i, err
 }
 
 const listCatalog = `-- name: ListCatalog :many
-SELECT id, title, type, status, is_deleted, created_at, updated_at FROM catalog
+SELECT id, title, type, status, is_deleted, created_at, updated_at, manifest_object_key, thumbnail_object_key, duration FROM catalog
 WHERE is_deleted = FALSE
 ORDER BY id DESC
 `
@@ -110,6 +116,9 @@ func (q *Queries) ListCatalog(ctx context.Context) ([]Catalog, error) {
 			&i.IsDeleted,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ManifestObjectKey,
+			&i.ThumbnailObjectKey,
+			&i.Duration,
 		); err != nil {
 			return nil, err
 		}
@@ -121,30 +130,53 @@ func (q *Queries) ListCatalog(ctx context.Context) ([]Catalog, error) {
 	return items, nil
 }
 
-const updateCatalog = `-- name: UpdateCatalog :exec
+const updateCatalog = `-- name: UpdateCatalog :one
 UPDATE catalog
     SET title = $2,
     "type" = $3,
     status = $4,
+    manifest_object_key = $5,
+    thumbnail_object_key = $6,
+    duration = $7,
     updated_at = CURRENT_TIMESTAMP
 WHERE id = $1
+RETURNING id, title, type, status, is_deleted, created_at, updated_at, manifest_object_key, thumbnail_object_key, duration
 `
 
 type UpdateCatalogParams struct {
-	ID     pgtype.UUID
-	Title  string
-	Type   string
-	Status string
+	ID                 pgtype.UUID
+	Title              string
+	Type               string
+	Status             string
+	ManifestObjectKey  pgtype.Text
+	ThumbnailObjectKey pgtype.Text
+	Duration           pgtype.Int8
 }
 
-func (q *Queries) UpdateCatalog(ctx context.Context, arg UpdateCatalogParams) error {
-	_, err := q.db.Exec(ctx, updateCatalog,
+func (q *Queries) UpdateCatalog(ctx context.Context, arg UpdateCatalogParams) (Catalog, error) {
+	row := q.db.QueryRow(ctx, updateCatalog,
 		arg.ID,
 		arg.Title,
 		arg.Type,
 		arg.Status,
+		arg.ManifestObjectKey,
+		arg.ThumbnailObjectKey,
+		arg.Duration,
 	)
-	return err
+	var i Catalog
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.Type,
+		&i.Status,
+		&i.IsDeleted,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ManifestObjectKey,
+		&i.ThumbnailObjectKey,
+		&i.Duration,
+	)
+	return i, err
 }
 
 const updateCatalogStatus = `-- name: UpdateCatalogStatus :one
@@ -152,7 +184,7 @@ UPDATE catalog
     SET status = $2,
     updated_at = CURRENT_TIMESTAMP
 WHERE id = $1
-RETURNING id, title, type, status, is_deleted, created_at, updated_at
+RETURNING id, title, type, status, is_deleted, created_at, updated_at, manifest_object_key, thumbnail_object_key, duration
 `
 
 type UpdateCatalogStatusParams struct {
@@ -171,6 +203,9 @@ func (q *Queries) UpdateCatalogStatus(ctx context.Context, arg UpdateCatalogStat
 		&i.IsDeleted,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ManifestObjectKey,
+		&i.ThumbnailObjectKey,
+		&i.Duration,
 	)
 	return i, err
 }

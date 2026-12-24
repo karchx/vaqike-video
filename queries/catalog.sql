@@ -18,13 +18,17 @@ VALUES (
 )
 RETURNING *;
 
--- name: UpdateCatalog :exec
+-- name: UpdateCatalog :one
 UPDATE catalog
     SET title = $2,
     "type" = $3,
     status = $4,
+    manifest_object_key = $5,
+    thumbnail_object_key = $6,
+    duration = $7,
     updated_at = CURRENT_TIMESTAMP
-WHERE id = $1;
+WHERE id = $1
+RETURNING *;
 
 -- name: DeleteCatalog :exec
 UPDATE catalog

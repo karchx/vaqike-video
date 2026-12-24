@@ -139,7 +139,8 @@ type MediaItem struct {
 	AlbumId    *string                `protobuf:"bytes,7,opt,name=album_id,json=albumId,proto3,oneof" json:"album_id,omitempty"`
 	AlbumTitle *string                `protobuf:"bytes,8,opt,name=album_title,json=albumTitle,proto3,oneof" json:"album_title,omitempty"`
 	Categories []string               `protobuf:"bytes,9,rep,name=categories,proto3" json:"categories,omitempty"`
-	Duration   *durationpb.Duration   `protobuf:"bytes,10,opt,name=duration,proto3" json:"duration,omitempty"` // duration_ms
+	// duration in ms, google.protobuf.Duration
+	Duration *durationpb.Duration `protobuf:"bytes,10,opt,name=duration,proto3" json:"duration,omitempty"`
 	// Route from MINIO (e.g "hls/<id>/master.m3u8" or "audio/<id>/source.mp3/4").
 	// Only push when status == MEDIA_STATUS_READY
 	ManifestObjectKey  string                 `protobuf:"bytes,11,opt,name=manifest_object_key,json=manifestObjectKey,proto3" json:"manifest_object_key,omitempty"`

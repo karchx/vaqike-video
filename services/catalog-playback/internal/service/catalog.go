@@ -51,7 +51,7 @@ func (s *CatalogService) CreateMediaItem(ctx context.Context, req *catalogv1.Cre
 	}
 
 	row, err := s.db.CreateCatalog(ctx, vaqikedb.CreateCatalogParams{
-		ID:     pgtype.UUID{Bytes: id, Valid: true},
+		ID:     toPgUUID(id),
 		Title:  title,
 		Type:   dbType,
 		Status: catalogv1.MediaStatus_MEDIA_STATUS_PENDING_UPLOAD.String(),
@@ -81,7 +81,7 @@ func (s *CatalogService) GetMediaItem(ctx context.Context, req *catalogv1.GetMed
 		return nil, status.Error(codes.InvalidArgument, "invalid uuid format")
 	}
 
-	row, err := s.db.GetCatalog(ctx, pgtype.UUID{Bytes: parsedID, Valid: true})
+	row, err := s.db.GetCatalog(ctx, toPgUUID(parsedID))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, status.Error(codes.NotFound, "media item not found")
@@ -99,8 +99,52 @@ func ListMediaItems(context.Context, *catalogv1.ListMediaItemsRequest) (*catalog
 	return nil, nil
 }
 
-func UpdateMediaMetadata(context.Context, *catalogv1.UpdateMediaMetadataRequest) (*catalogv1.UpdateMediaMetadataResponse, error) {
-	return nil, nil
+func (s *CatalogService) UpdateMediaMetadata(ctx context.Context, req *catalogv1.UpdateMediaMetadataRequest) (*catalogv1.UpdateMediaMetadataResponse, error) {
+	parsedID, err := uuid.Parse(req.Item.GetId())
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, "invalid uuid format")
+	}
+	pgId := toPgUUID(parsedID)
+
+	row, err := s.db.GetCatalog(ctx, pgId)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, status.Error(codes.NotFound, "media item not found")
+		}
+		s.logger.ErrorContext(ctx, "failed to query media item", "media_id", parsedID.String(), "err", err)
+		return nil, status.Error(codes.Internal, "failed to get media item")
+	}
+	paramsUpdateCatalog := vaqikedb.UpdateCatalogParams{
+		ID:                 pgId,
+		Type:               row.Type,
+		Title:              row.Title,
+		ManifestObjectKey:  row.ManifestObjectKey,
+		ThumbnailObjectKey: row.ThumbnailObjectKey,
+		Duration:           row.Duration,
+	}
+
+	if req.Item.GetManifestObjectKey() != "" {
+		paramsUpdateCatalog.ManifestObjectKey = toPgText(req.Item.GetManifestObjectKey())
+	}
+
+	if req.Item.GetThumbnailObjectKey() != "" {
+		paramsUpdateCatalog.ThumbnailObjectKey = toPgText(*req.Item.ThumbnailObjectKey)
+	}
+
+	if req.Item.GetDuration() != nil {
+		paramsUpdateCatalog.Duration = toPgInt8(req.Item.Duration.AsDuration().Milliseconds())
+	}
+
+	mediaItem, err := s.db.UpdateCatalog(ctx, paramsUpdateCatalog)
+
+	if err != nil {
+		s.logger.ErrorContext(ctx, "failed to update media item", "media_id", parsedID.String(), "err", err)
+		return nil, status.Error(codes.Internal, "failed to update media item")
+	}
+
+	return &catalogv1.UpdateMediaMetadataResponse{
+		Item: mapCatalogToProto(mediaItem),
+	}, nil
 }
 
 func (s *CatalogService) UpdateMediaStatus(ctx context.Context, req *catalogv1.UpdateMediaStatusRequest) (*catalogv1.UpdateMediaStatusResponse, error) {
@@ -112,7 +156,7 @@ func (s *CatalogService) UpdateMediaStatus(ctx context.Context, req *catalogv1.U
 		return nil, status.Error(codes.InvalidArgument, "status is required")
 	}
 
-	pgId := pgtype.UUID{Bytes: parsedID, Valid: true}
+	pgId := toPgUUID(parsedID)
 
 	row, err := s.db.UpdateCatalogStatus(ctx, vaqikedb.UpdateCatalogStatusParams{
 		ID:     pgId,
@@ -152,5 +196,26 @@ func mapCatalogToProto(row vaqikedb.Catalog) *catalogv1.MediaItem {
 		ArtistName: "TBD",
 		CreatedAt:  timestamppb.New(row.CreatedAt.Time),
 		UpdatedAt:  timestamppb.New(row.UpdatedAt.Time),
+	}
+}
+
+func toPgUUID(id uuid.UUID) pgtype.UUID {
+	return pgtype.UUID{
+		Bytes: id,
+		Valid: true,
+	}
+}
+
+func toPgText(value string) pgtype.Text {
+	return pgtype.Text{
+		String: value,
+		Valid:  true,
+	}
+}
+
+func toPgInt8(value int64) pgtype.Int8 {
+	return pgtype.Int8{
+		Int64: value,
+		Valid: true,
 	}
 }

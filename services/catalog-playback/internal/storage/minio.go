@@ -35,14 +35,6 @@ func (m *MinioClient) GenerateUploadURL(ctx context.Context, objectKey string) (
 		return "", fmt.Errorf("presigned put %q: %w", objectKey, err)
 	}
 	return u.String(), nil
-	// policy := minio.NewPostPolicy()
-	// _ = policy.SetBucket(m.BucketName)
-	// _ = policy.SetKey(objectKey)
-	// _ = policy.SetExpires(time.Now().UTC().Add(15 * time.Minute))
-	// _ = policy.SetContentType(contentType)
-
-	// url, formData, err := m.Client.PresignedPostPolicy(ctx, policy)
-	// return url.String(), formData, err
 }
 
 func (m *MinioClient) GenerateDownloadURL(ctx context.Context, objectKey string) (string, error) {
