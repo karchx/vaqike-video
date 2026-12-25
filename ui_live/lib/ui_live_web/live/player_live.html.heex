@@ -1,49 +1,332 @@
-<div class="min-h-screen bg-zinc-950 text-white p-6 flex flex-col lg:flex-row gap-6">
-  
-  <!-- Left Secction: Reproductor -->
-  <div class="flex-1">
+<style>
+  .vod-shell {
+    min-height: 100vh;
+    background-color: #09090b;
+    color: #f4f4f5;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    box-sizing: border-box;
+  }
+
+  .vod-shell *, .vod-shell *::before, .vod-shell *::after {
+    box-sizing: border-box;
+  }
+
+  /* Desktop y TV (1024px+) */
+  @media (min-width: 1024px) {
+    .vod-shell {
+      flex-direction: row;
+      align-items: flex-start;
+      padding: 28px 32px;
+      min-height: 100vh;
+    }
+
+    .vod-main {
+      margin-right: 28px;
+    }
+
+    .vod-sidebar {
+      position: sticky;
+      top: 28px;
+      width: 360px;
+      margin-top: 0;
+      max-height: calc(100vh - 56px);
+      overflow: hidden;
+    }
+  }
+
+  /* Columna izquierda: Reproductor */
+  .vod-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  @media (min-width: 1024px) {
+    .vod-main {
+      margin-right: 28px;
+    }
+  }
+
+  /* Contenedor 16:9 compatible con Chromium antiguo (webOS) y moderno */
+  .vod-ratio-box {
+    position: relative;
+    width: 100%;
+    padding-top: 56.25%;
+    background-color: #000000;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid #27272a;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.75);
+  }
+
+  .vod-ratio-inner {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .vod-video {
+    width: 100%;
+    height: 100%;
+    display: block;
+    background-color: #000000;
+  }
+
+  .vod-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #18181b;
+    color: #71717a;
+    font-size: 16px;
+  }
+
+  /* Metadatos debajo del video */
+  .vod-info {
+    margin-top: 20px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #27272a;
+  }
+
+  .vod-title {
+    font-size: 26px;
+    font-weight: 700;
+    color: #ffffff;
+    margin: 0 0 8px 0;
+    line-height: 1.25;
+  }
+
+  .vod-meta-row {
+    display: flex;
+    align-items: center;
+    font-size: 14px;
+    color: #a1a1aa;
+  }
+
+  .vod-badge {
+    display: inline-block;
+    background-color: #1e1b4b;
+    color: #818cf8;
+    border: 1px solid #4338ca;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 4px;
+    margin-right: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  /* Columna derecha: Catálogo */
+  .vod-sidebar {
+    width: 100%;
+    margin-top: 24px;
+    display: flex;
+    flex-direction: column;
+    background-color: #121215;
+    border: 1px solid #27272a;
+    border-radius: 12px;
+    padding: 16px;
+  }
+
+  @media (min-width: 1024px) {
+    .vod-sidebar {
+      width: 380px;
+      margin-top: 0;
+      height: 100%;
+      overflow: hidden;
+    }
+  }
+
+  .vod-sidebar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 12px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid #27272a;
+  }
+
+  .vod-sidebar-title {
+    font-size: 17px;
+    font-weight: 600;
+    color: #e4e4e7;
+    margin: 0;
+  }
+
+  .vod-count {
+    font-size: 12px;
+    color: #71717a;
+    background-color: #18181b;
+    padding: 3px 8px;
+    border-radius: 999px;
+  }
+
+  .vod-list {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+
+  .vod-list::-webkit-scrollbar {
+    width: 6px;
+  }
+  .vod-list::-webkit-scrollbar-thumb {
+    background-color: #3f3f46;
+    border-radius: 3px;
+  }
+
+  /* Tarjeta / Botón de episodio */
+  .vod-item {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    border-radius: 8px;
+    background-color: #18181b;
+    border: 2px solid transparent;
+    color: #f4f4f5;
+    text-align: left;
+    cursor: pointer;
+    outline: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+  }
+
+  .vod-item:last-child {
+    margin-bottom: 0;
+  }
+
+  .vod-item:hover {
+    background-color: #27272a;
+  }
+
+  /* Estado activo (reproduciendo ahora) */
+  .vod-item.is-active {
+    background-color: #1e1b4b;
+    border-color: #6366f1;
+  }
+
+  /* Foco de control remoto TV o teclado: alto contraste */
+  .vod-item:focus {
+    background-color: #27272a;
+    border-color: #a5b4fc;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.45);
+    transform: translateX(3px);
+  }
+
+  .vod-item.is-active:focus {
+    background-color: #262262;
+  }
+
+  .vod-index {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    background-color: #27272a;
+    color: #a1a1aa;
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-right: 12px;
+    flex-shrink: 0;
+  }
+
+  .vod-item.is-active .vod-index {
+    background-color: #6366f1;
+    color: #ffffff;
+  }
+
+  .vod-item-body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .vod-item-title {
+    font-size: 15px;
+    font-weight: 600;
+    margin: 0 0 4px 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .vod-item-duration {
+    font-size: 12px;
+    color: #a1a1aa;
+    display: block;
+  }
+
+  .vod-item.is-active .vod-item-duration {
+    color: #c7d2fe;
+  }
+</style>
+
+<div class="vod-shell">
+  <!-- Izquierda: Reproductor -->
+  <div class="vod-main">
     <%= if @active_video do %>
-      <div 
-        id="video-player-container" 
-        phx-hook="VideoPlayer" 
+      <div
+        id="video-player-container"
+        phx-hook="VideoPlayer"
         data-manifest-url={manifest_url(@active_video)}
-        class="w-full aspect-video bg-black rounded-lg overflow-hidden shadow-2xl"
+        class="vod-ratio-box"
       >
-        <div id="video-wrapper" class="w-full h-full">
-          <video id="hls-video" controls phx-update="ignore" class="w-full h-full"></video>
+        <div id="video-wrapper" class="vod-ratio-inner">
+          <video id="hls-video" controls phx-update="ignore" class="vod-video"></video>
         </div>
       </div>
 
-      <h1 class="text-2xl font-bold mt-4"><%= @active_video.title %></h1>
-      <p class="text-zinc-400 text-sm">Duración: <%= format_duration(@active_video.duration) %></p>
+      <div class="vod-info">
+        <h1 class="vod-title"><%= @active_video.title %></h1>
+        <div class="vod-meta-row">
+          <span class="vod-badge">Reproduciendo</span>
+          <span>Duración: <%= format_duration(@active_video.duration) %></span>
+        </div>
+      </div>
     <% else %>
-      <div class="aspect-video bg-zinc-900 rounded-lg flex items-center justify-center">
-        <p class="text-zinc-500">No hay videos disponibles en MinIO.</p>
+      <div class="vod-ratio-box">
+        <div class="vod-ratio-inner vod-empty">
+          <p>No hay videos disponibles en MinIO.</p>
+        </div>
       </div>
     <% end %>
   </div>
 
-  <!-- Right Side: Playlist (Can be selected with the remote control) -->
-  <div class="w-full lg:w-96 flex flex-col gap-3">
-    <h2 class="text-lg font-semibold text-zinc-300">Catálogo VOD</h2>
-    
-    <%= for video <- @videos do %>
-      <button
-        type="button"
-        phx-click="select_video"
-        phx-value-id={video.id}
-        class={[
-          "flex items-center gap-3 p-2 rounded-lg text-left transition outline-none focus:ring-4 focus:ring-indigo-500",
-          if(@active_video && @active_video.id == video.id, do: "bg-indigo-600/30 border border-indigo-500", else: "bg-zinc-900 hover:bg-zinc-800")
-        ]}
-      >
-        <%!-- <img src={thumbnail_url(video)} alt={video.title} class="w-28 aspect-video object-cover rounded bg-zinc-800" /> --%>
-        <div class="flex-1 min-w-0">
-          <p class="font-medium truncate"><%= video.title %></p>
-          <span class="text-xs text-zinc-400"><%= format_duration(video.duration) %></span>
-        </div>
-      </button>
-    <% end %>
-  </div>
+  <!-- Derecha: Catálogo VOD -->
+  <div class="vod-sidebar">
+    <div class="vod-sidebar-header">
+      <h2 class="vod-sidebar-title">Catálogo VOD</h2>
+      <span class="vod-count"><%= length(@videos) %> videos</span>
+    </div>
 
+    <div class="vod-list">
+      <%= for {video, idx} <- Enum.with_index(@videos, 1) do %>
+        <% is_active = @active_video && @active_video.id == video.id %>
+        <button
+          type="button"
+          phx-click="select_video"
+          phx-value-id={video.id}
+          class={["vod-item", is_active && "is-active"]}
+        >
+          <span class="vod-index"><%= if is_active, do: "▶", else: idx %></span>
+          <div class="vod-item-body">
+            <p class="vod-item-title"><%= video.title %></p>
+            <span class="vod-item-duration"><%= format_duration(video.duration) %></span>
+          </div>
+        </button>
+      <% end %>
+    </div>
+  </div>
 </div>
