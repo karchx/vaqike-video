@@ -50,5 +50,23 @@ defmodule UiLiveWeb.Endpoint do
   plug Plug.MethodOverride
   plug Plug.Head
   plug Plug.Session, @session_options
+  plug :healthcheck
+
+  defp healthcheck(%{request_path: "/healthz"} = conn, _opts) do
+    conn
+    |> Plug.Conn.put_resp_content_type("text/plain")
+    |> Plug.Conn.send_resp(200, "ok")
+    |> Plug.Conn.halt()
+  end
+
+  defp healthcheck(%{request_path: "/readyz"} = conn, _opts) do
+    conn
+    |> Plug.Conn.put_resp_content_type("text/plain")
+    |> Plug.Conn.send_resp(200, "ok")
+    |> Plug.Conn.halt()
+  end
+
+  defp healthcheck(conn, _opts), do: conn
+
   plug UiLiveWeb.Router
 end
