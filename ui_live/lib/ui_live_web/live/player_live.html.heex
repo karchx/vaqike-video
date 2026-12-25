@@ -1,0 +1,49 @@
+<div class="min-h-screen bg-zinc-950 text-white p-6 flex flex-col lg:flex-row gap-6">
+  
+  <!-- Left Secction: Reproductor -->
+  <div class="flex-1">
+    <%= if @active_video do %>
+      <div 
+        id="video-player-container" 
+        phx-hook="VideoPlayer" 
+        data-manifest-url={manifest_url(@active_video)}
+        class="w-full aspect-video bg-black rounded-lg overflow-hidden shadow-2xl"
+      >
+        <div id="video-wrapper" class="w-full h-full">
+          <video id="hls-video" controls phx-update="ignore" class="w-full h-full"></video>
+        </div>
+      </div>
+
+      <h1 class="text-2xl font-bold mt-4"><%= @active_video.title %></h1>
+      <p class="text-zinc-400 text-sm">Duración: <%= format_duration(@active_video.duration) %></p>
+    <% else %>
+      <div class="aspect-video bg-zinc-900 rounded-lg flex items-center justify-center">
+        <p class="text-zinc-500">No hay videos disponibles en MinIO.</p>
+      </div>
+    <% end %>
+  </div>
+
+  <!-- Right Side: Playlist (Can be selected with the remote control) -->
+  <div class="w-full lg:w-96 flex flex-col gap-3">
+    <h2 class="text-lg font-semibold text-zinc-300">Catálogo VOD</h2>
+    
+    <%= for video <- @videos do %>
+      <button
+        type="button"
+        phx-click="select_video"
+        phx-value-id={video.id}
+        class={[
+          "flex items-center gap-3 p-2 rounded-lg text-left transition outline-none focus:ring-4 focus:ring-indigo-500",
+          if(@active_video && @active_video.id == video.id, do: "bg-indigo-600/30 border border-indigo-500", else: "bg-zinc-900 hover:bg-zinc-800")
+        ]}
+      >
+        <%!-- <img src={thumbnail_url(video)} alt={video.title} class="w-28 aspect-video object-cover rounded bg-zinc-800" /> --%>
+        <div class="flex-1 min-w-0">
+          <p class="font-medium truncate"><%= video.title %></p>
+          <span class="text-xs text-zinc-400"><%= format_duration(video.duration) %></span>
+        </div>
+      </button>
+    <% end %>
+  </div>
+
+</div>

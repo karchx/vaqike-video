@@ -12,5 +12,9 @@ plugins:
     out: gen/go
     opt:
       - paths=source_relative
+  - local: protoc-gen-elixir
+    out: ui_live/lib/proto
+    opt:
+      - plugins=grpc
 inputs:
   - directory: proto

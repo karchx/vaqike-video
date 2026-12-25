@@ -7,14 +7,15 @@
   outputs = { self, nixpkgs, flake-utils }:
     flake-utils.lib.eachDefaultSystem (system: let
       pkgs = nixpkgs.legacyPackages.${system};
-      erl = pkgs.beam.interpreters.erlang_27;
-      erlangPackages = pkgs.beam.packagesWith erl;
-      elixir = erlangPackages.elixir;
+      beamPackages = pkgs.beam27Packages;
+      erl = beamPackages.erlang;
+      elixir = beamPackages.elixir;
       watchman = pkgs.watchman;
       notify = pkgs.inotify-tools;
+      protogen = pkgs.protoc-gen-elixir;
     in {
       devShell = pkgs.mkShell {
-        buildInputs = [ elixir erl watchman notify ];
+        buildInputs = [ elixir erl watchman notify protogen ];
         shellHook = ''
           export MIX_HOME=$PWD/.nix/mix
           export HEX_HOME=$PWD/.nix/hex
