@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -15,6 +16,7 @@ import (
 	"github.com/karchx/vaqike/services/catalog-playback/internal/vaqikedb"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -95,8 +97,15 @@ func (s *CatalogService) GetMediaItem(ctx context.Context, req *catalogv1.GetMed
 	}, nil
 }
 
-func ListMediaItems(context.Context, *catalogv1.ListMediaItemsRequest) (*catalogv1.ListMediaItemsResponse, error) {
-	return nil, nil
+func (s *CatalogService) ListMediaItems(ctx context.Context, req *catalogv1.ListMediaItemsRequest) (*catalogv1.ListMediaItemsResponse, error) {
+	items, err := s.db.ListCatalog(ctx)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "failed list items", "err", err)
+		return nil, status.Error(codes.Internal, "failed list items")
+	}
+	return &catalogv1.ListMediaItemsResponse{
+		Items: mapListCatalogToProto(items),
+	}, nil
 }
 
 func (s *CatalogService) UpdateMediaMetadata(ctx context.Context, req *catalogv1.UpdateMediaMetadataRequest) (*catalogv1.UpdateMediaMetadataResponse, error) {
@@ -188,15 +197,26 @@ func mapCatalogToProto(row vaqikedb.Catalog) *catalogv1.MediaItem {
 	idStr := uuid.UUID(row.ID.Bytes).String()
 
 	return &catalogv1.MediaItem{
-		Id:         idStr,
-		Title:      row.Title,
-		Type:       catalogv1.MediaType(catalogv1.MediaType_value[row.Type]),
-		Status:     catalogv1.MediaStatus(catalogv1.MediaStatus_value[row.Status]),
-		ArtistId:   "tbd-id",
-		ArtistName: "TBD",
-		CreatedAt:  timestamppb.New(row.CreatedAt.Time),
-		UpdatedAt:  timestamppb.New(row.UpdatedAt.Time),
+		Id:                idStr,
+		Title:             row.Title,
+		Type:              catalogv1.MediaType(catalogv1.MediaType_value[row.Type]),
+		Status:            catalogv1.MediaStatus(catalogv1.MediaStatus_value[row.Status]),
+		ArtistId:          "tbd-id",
+		ArtistName:        "TBD",
+		ManifestObjectKey: row.ManifestObjectKey.String,
+		Duration:          durationpb.New(time.Duration(row.Duration.Int64) * time.Second),
+		CreatedAt:         timestamppb.New(row.CreatedAt.Time),
+		UpdatedAt:         timestamppb.New(row.UpdatedAt.Time),
 	}
+}
+
+func mapListCatalogToProto(items []vaqikedb.Catalog) []*catalogv1.MediaItem {
+	result := make([]*catalogv1.MediaItem, 0, len(items))
+	for _, row := range items {
+		result = append(result, mapCatalogToProto(row))
+	}
+
+	return result
 }
 
 func toPgUUID(id uuid.UUID) pgtype.UUID {
