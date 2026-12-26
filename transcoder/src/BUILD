@@ -23,6 +23,12 @@ load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
 # )
 
 cc_library(
+    name = "telemetry_lib",
+    srcs = ["telemetry.cc"],
+    hdrs = ["include/telemetry.h"],
+)
+
+cc_library(
     name = "demuxer_lib",
     srcs = ["demuxer.cc"],
     hdrs = ["include/demuxer.h"],
@@ -72,7 +78,7 @@ cc_library(
 cc_binary(
     name = "vaqike",
     srcs = ["main.cc"],
-    deps = [":demuxer_lib", ":muxer_lib", ":decoder_lib", ":encoder_lib", ":scaler_lib", ":queue_lib", ":rescale_lib", ":fsmetadata_lib"], #":libwebrtc_native"],
+    deps = [":demuxer_lib", ":muxer_lib", ":decoder_lib", ":encoder_lib", ":scaler_lib", ":queue_lib", ":rescale_lib", ":fsmetadata_lib", ":telemetry_lib"], #":libwebrtc_native"],
     linkopts = [
         "-lwebpdemux",
         "-lwebp",

@@ -14,6 +14,7 @@
 #include "include/rescale.h"
 #include "include/encoder.h"
 #include "include/muxer.h"
+#include "include/telemetry.h"
 
 namespace fs = std::filesystem;
 
@@ -67,6 +68,7 @@ int main(int argc, char* argv[]) {
 
     Decoder video_decoder(v_par);
     fs::create_directories(cfg.output);
+ 
     Muxer muxer(cfg.output + "/master.m3u8");
     bool needs_global_header = muxer.NeedsGlobalHeader();
 
@@ -166,6 +168,13 @@ int main(int argc, char* argv[]) {
     if (t_audio) t_audio->join();
 
     muxer.WriteTrailer();
+    
+    // TELEMETRY
+    // std::string telemetry_path = cfg.output + "/segments_telemetry.ndjson";
+    // telemetry::NdJsonAppender telemetry_appender(telemetry_path);
+    // telemetry::TelemetryRecolector recolector(cfg.output, cfg.uuid);
+    // recolector.Emit(telemetry_appender);
+
     std::string manifest_object_key = "processed/" + cfg.uuid + "/master.m3u8";
     Metadata m{
         duration,
@@ -183,7 +192,7 @@ int main(int argc, char* argv[]) {
 
 void VideoWorker(Queue& input_queue, Encoder* encoder, Muxer* muxer, int stream_index, 
                 int in_width, int in_height, AVPixelFormat in_fmt) {
-
+    
     AVCodecContext* encoder_ctx = encoder->GetContext();
 
     Scaler scaler(in_width, in_height, in_fmt,
@@ -283,4 +292,3 @@ void AudioWorker(Queue& input_queue, Encoder* encoder, Muxer* muxer, int stream_
 
     av_packet_free(&pkt);
 }
-
