@@ -21,7 +21,7 @@ namespace fs = std::filesystem;
 void AudioWorker(Queue& input_queue, Encoder* encoder, Muxer* muxer, int stream_index, AVCodecContext* dec_ctx);
 
 void VideoWorker(Queue& input_queue, Encoder* encoder, Muxer* muxer, int stream_index, int in_width,
-                int in_height, AVPixelFormat in_fmt);
+                int in_height, AVPixelFormat in_fmt, AVRational src_framerate);
 
 
 struct AppConfig {
@@ -113,7 +113,7 @@ int main(int argc, char* argv[]) {
     AVCodecContext* video_decoder_ctx = video_decoder.GetContext();
 
     std::thread t_360p(VideoWorker, std::ref(q_360p_video), &video_encoder, &muxer, video_stream_idx, 
-                       video_decoder_ctx->width, video_decoder_ctx->height, video_decoder_ctx->pix_fmt);
+                       video_decoder_ctx->width, video_decoder_ctx->height, video_decoder_ctx->pix_fmt, src_framerate);
 
     std::unique_ptr<std::thread> t_audio;
     if (audio_encoder) {
@@ -170,10 +170,10 @@ int main(int argc, char* argv[]) {
     muxer.WriteTrailer();
     
     // TELEMETRY
-    // std::string telemetry_path = cfg.output + "/segments_telemetry.ndjson";
-    // telemetry::NdJsonAppender telemetry_appender(telemetry_path);
-    // telemetry::TelemetryRecolector recolector(cfg.output, cfg.uuid);
-    // recolector.Emit(telemetry_appender);
+    std::string telemetry_path = cfg.output + "/segments_telemetry.ndjson";
+    telemetry::NdJsonAppender telemetry_appender(telemetry_path);
+    telemetry::TelemetryRecolector recolector(cfg.output, cfg.uuid);
+    recolector.Emit(telemetry_appender);
 
     std::string manifest_object_key = "processed/" + cfg.uuid + "/master.m3u8";
     Metadata m{
@@ -191,7 +191,7 @@ int main(int argc, char* argv[]) {
 }
 
 void VideoWorker(Queue& input_queue, Encoder* encoder, Muxer* muxer, int stream_index, 
-                int in_width, int in_height, AVPixelFormat in_fmt) {
+                int in_width, int in_height, AVPixelFormat in_fmt, AVRational src_framerate) {
     
     AVCodecContext* encoder_ctx = encoder->GetContext();
 
@@ -202,6 +202,11 @@ void VideoWorker(Queue& input_queue, Encoder* encoder, Muxer* muxer, int stream_
     bool needs_scaling = (in_width != encoder_ctx->width) ||
                          (in_height != encoder_ctx->height) ||
                          (in_fmt != encoder_ctx->pix_fmt);
+
+    // fallback
+    AVRational efective_fps = (src_framerate.num > 0 && src_framerate.den > 0)
+        ? src_framerate
+        : encoder_ctx->framerate;
 
     while(true) {
         AVFrame *frame = input_queue.Pop();
@@ -214,7 +219,13 @@ void VideoWorker(Queue& input_queue, Encoder* encoder, Muxer* muxer, int stream_
             if (encoder->SendFrame(scaled_frame)) {
                 while (encoder->ReceivePacket(pkt)) {
                     encoder_ctx = encoder->GetContext();
-                    muxer->WritePacket(pkt, encoder_ctx->time_base, stream_index);
+                    AVRational encoder_time_base = encoder_ctx->time_base;
+
+                    if (pkt->duration <= 0 && efective_fps.num > 0) {
+                        pkt->duration = av_rescale_q(1, av_inv_q(efective_fps), encoder_time_base);
+                    }
+                    
+                    muxer->WritePacket(pkt, encoder_time_base, stream_index);
                     av_packet_unref(pkt);
                 }
             }

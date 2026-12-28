@@ -5,29 +5,13 @@
 #include <cstdint>
 #include <cstdio>
 #include <mutex>
+#include <optional>
 #include <queue>
 #include <string>
 #include <type_traits>
 #include <utility>
 #include <chrono>
 #include <ctime>
-
-static std::string UtcNowIso8601() {
-    using clock = std::chrono::system_clock;
-    const auto now = clock::now();
-    const std::time_t tt = clock::to_time_t(now);
-
-    std::tm tm_utc{};
-#if defined(_WIN32)
-    gmtime_s(&tm_utc, &tt);
-#else
-    gmtime_r(&tt, &tm_utc);
-#endif
-
-    char buf[32];
-    std::strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%SZ", &tm_utc);
-    return std::string(buf);
-}
 
 #define SEGMENT_FIELDS(X) \
     X(std::string, media_uuid) \
@@ -41,10 +25,10 @@ static std::string UtcNowIso8601() {
     X(int64_t, size_bytes) \
     X(double, bitrate_kbps) \
     X(int64_t, frames_i) \
-    X(int64_t, frames_p) \
-    X(int64_t, frames_b) \
-    X(double, avg_qp) \
-    X(int64_t, encoding_time_ms) \
+    X(std::optional<int64_t>, frames_p) \
+    X(std::optional<int64_t>, frames_b) \
+    X(std::optional<double>, avg_qp) \
+    X(std::optional<int64_t>, encoding_time_ms) \
     X(int64_t, zero_duration_pkts)
 
 struct Segments {
