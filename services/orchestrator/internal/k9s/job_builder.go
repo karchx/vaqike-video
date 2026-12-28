@@ -202,8 +202,13 @@ func (k JobBuilder) LaunchTranscodeJob(ctx context.Context, image, namespace, me
 
 func uploaderScriptArgs() []string {
 	script := `set -e
-mc mirror --exclude "metadata.json" /out/ minio_target/media/processed/$(MEDIA_UUID)/
-mc cp /out/metadata.json minio_target/media/processed/$(MEDIA_UUID)/metadata.json
+TODAY=$(date -u +%Y%m%d)
+mc mirror --exclude "metadata.json" --exclude "segments_telemetry.ndjson" /out/ minio_target/media/processed/${MEDIA_UUID}/
+mc cp /out/metadata.json minio_target/media/processed/${MEDIA_UUID}/metadata.json
+
+if [ -f /out/segments_telemetry.ndjson ]; then
+	mc cp /out/segments_telemetry.ndjson minio_target/datalake-vaqike/st_raw_segments/date=${TODAY}/${MEDIA_UUID}.ndjson
+fi
 `
 	return []string{script}
 }
