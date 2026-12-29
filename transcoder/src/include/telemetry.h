@@ -62,20 +62,35 @@ namespace telemetry {
         dst.push_back('"');
     }
 
+    template <typename T>
+    inline constexpr bool is_std_optional_v = false;
+
+    template <typename U>
+    inline constexpr bool is_std_optional_v<std::optional<U>> = true;
 
     template<typename T>
     inline void append_json_value(std::string& dst, const T& v) {
-        if constexpr (std::is_same_v<std::decay_t<T>, std::string> ||
-                      std::is_same_v<std::decay_t<T>, std::string_view>) {
+        using Decayed = std::decay_t<T>;
+
+        if constexpr (is_std_optional_v<Decayed>) {
+            if (!v.has_value()) {
+                dst += "null";
+            } else {
+                append_json_value(dst, *v);
+            }
+        } else if constexpr (std::is_same_v<Decayed, std::string> ||
+                      std::is_same_v<Decayed, std::string_view>) {
             append_escaped(dst, v);
-        } else if constexpr (std::is_same_v<std::decay_t<T>, bool>) {
+        } else if constexpr (std::is_same_v<Decayed, bool>) {
             dst += (v ? "true" : "false");
-        } else if constexpr (std::is_integral_v<std::decay_t<T>>) {
+        } else if constexpr (std::is_integral_v<Decayed>) {
             dst += std::to_string(v);
-        } else if constexpr (std::is_floating_point_v<std::decay_t<T>>) {
+        } else if constexpr (std::is_floating_point_v<Decayed>) {
             char buf[64];
             std::snprintf(buf, sizeof(buf), "%.6g", static_cast<double>(v));
             dst += buf;
+        } else if constexpr (std::is_same_v<Decayed, std::nullopt_t>) {
+            dst += "null";
         }
     };
 
