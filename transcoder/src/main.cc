@@ -6,6 +6,11 @@
 #include <filesystem>
 #include <getopt.h>
 
+extern "C" {
+    #include <libavutil/avutil.h>
+    #include <libavutil/mathematics.h>
+}
+
 #include "include/demuxer.h"
 #include "include/decoder.h"
 #include "include/fs_metadata.h"
@@ -84,6 +89,7 @@ int main(int argc, char* argv[]) {
     if (demuxer.GetAudioStreamIndex() >= 0) {
         audio_decoder = std::make_unique<Decoder>(demuxer.GetAudioCodecParameters());
         dec_ctx = audio_decoder->GetContext();
+        dec_ctx->pkt_timebase = demuxer.GetAudioTimeBase();
         
         AVRational audio_time_base = {1, dec_ctx->sample_rate};
         
@@ -208,27 +214,44 @@ void VideoWorker(Queue& input_queue, Encoder* encoder, Muxer* muxer, int stream_
         ? src_framerate
         : encoder_ctx->framerate;
 
+    int64_t last_pts = AV_NOPTS_VALUE;
+
+    auto encode_and_mux = [&](AVFrame* frame_to_encode) {
+        if (encoder->SendFrame(frame_to_encode)) {
+            while (encoder->ReceivePacket(pkt)) {
+                encoder_ctx = encoder->GetContext();
+                AVRational encoder_time_base = encoder_ctx->time_base;
+
+                if (pkt->duration <= 0 && efective_fps.num > 0) {
+                    pkt->duration = av_rescale_q(1, av_inv_q(efective_fps), encoder_time_base);
+                }
+                
+                muxer->WritePacket(pkt, encoder_time_base, stream_index);
+                av_packet_unref(pkt);
+            }
+        }
+    };
+
     while(true) {
-        AVFrame *frame = input_queue.Pop();
+        AVFrame* frame = input_queue.Pop();
         if (!frame) break; // EOF signal
         
         AVFrame* scaled_frame = needs_scaling ? scaler.Scale(frame) : frame;
         if (scaled_frame) {
-            scaled_frame->pts = frame->pts;
-            
-            if (encoder->SendFrame(scaled_frame)) {
-                while (encoder->ReceivePacket(pkt)) {
-                    encoder_ctx = encoder->GetContext();
-                    AVRational encoder_time_base = encoder_ctx->time_base;
+            scaled_frame->pict_type = AV_PICTURE_TYPE_NONE; // autoselect frame for libx264
+          
+            int64_t current_pts = frame->pts;
 
-                    if (pkt->duration <= 0 && efective_fps.num > 0) {
-                        pkt->duration = av_rescale_q(1, av_inv_q(efective_fps), encoder_time_base);
-                    }
-                    
-                    muxer->WritePacket(pkt, encoder_time_base, stream_index);
-                    av_packet_unref(pkt);
-                }
+            if (current_pts == AV_NOPTS_VALUE) {
+                current_pts = (last_pts == AV_NOPTS_VALUE) ? 0 : last_pts + 1;
+            } else if (last_pts != AV_NOPTS_VALUE && current_pts <= last_pts) {
+                current_pts = last_pts + 1;
             }
+
+            scaled_frame->pts = current_pts;
+            last_pts = current_pts;
+
+            encode_and_mux(scaled_frame);
 
             if (needs_scaling) {
                 av_frame_free(&scaled_frame);
@@ -251,13 +274,32 @@ void VideoWorker(Queue& input_queue, Encoder* encoder, Muxer* muxer, int stream_
 void AudioWorker(Queue& input_queue, Encoder* encoder, Muxer* muxer, int stream_index, AVCodecContext* dec_ctx) {
     AVCodecContext* enc_ctx = encoder->GetContext();
 
-    int64_t current_pts = 0;
+    int64_t next_pts = AV_NOPTS_VALUE;
+    AVRational in_tb = (dec_ctx->pkt_timebase.num > 0) ? dec_ctx->pkt_timebase : enc_ctx->time_base;
+    const int64_t max_drift = enc_ctx->sample_rate / 50; // 20ms
+
     ReScale rescale(enc_ctx, dec_ctx);
     AVPacket* pkt = av_packet_alloc();
 
     while (true) {
         AVFrame* frame = input_queue.Pop();
         if (!frame) break;
+
+        int64_t incoming_pts = (frame->pts != AV_NOPTS_VALUE)
+            ? av_rescale_q(frame->pts, in_tb, enc_ctx->time_base)
+            : AV_NOPTS_VALUE;
+
+        // re-anchor
+        if (incoming_pts != AV_NOPTS_VALUE) {
+            if (next_pts == AV_NOPTS_VALUE) {
+                next_pts = incoming_pts;
+            } else {
+                int64_t fifo_end_pts = next_pts + rescale.GetFifoSize();
+                if (std::abs(incoming_pts - fifo_end_pts) > max_drift) {
+                    next_pts = incoming_pts - rescale.GetFifoSize();
+                }
+            }
+        }
 
         // Rescale input frame
         rescale.Push(frame);
@@ -266,8 +308,8 @@ void AudioWorker(Queue& input_queue, Encoder* encoder, Muxer* muxer, int stream_
         while (rescale.GetFifoSize() >= enc_ctx->frame_size) {
             AVFrame* out_frame = rescale.Pop(enc_ctx->frame_size);
 
-            out_frame->pts = current_pts;
-            current_pts += out_frame->nb_samples;
+            out_frame->pts = (next_pts != AV_NOPTS_VALUE) ? next_pts : 0;
+            next_pts = out_frame->pts + out_frame->nb_samples;
 
             if (encoder->SendFrame(out_frame)) {
                 while (encoder->ReceivePacket(pkt)) {
@@ -284,7 +326,7 @@ void AudioWorker(Queue& input_queue, Encoder* encoder, Muxer* muxer, int stream_
     if (remaining_samples > 0) {
         AVFrame* out_frame = rescale.Pop(remaining_samples);
 
-        out_frame->pts = current_pts;
+        out_frame->pts = (next_pts != AV_NOPTS_VALUE) ? next_pts : 0;
 
         if (encoder->SendFrame(out_frame)) {
             while (encoder->ReceivePacket(pkt)) {

@@ -1,4 +1,5 @@
 #include "include/demuxer.h"
+#include <libavutil/rational.h>
 
 Demuxer::Demuxer(const std::string& filepath) {
     fmt_ctx_ = avformat_alloc_context();
@@ -53,6 +54,10 @@ AVRational Demuxer::GetTimeBase() const {
     return fmt_ctx_->streams[video_stream_index_]->time_base;
 }
 
+AVRational Demuxer::GetAudioTimeBase() const {
+    return fmt_ctx_->streams[audio_stream_index_]->time_base;
+}
+
 AVRational Demuxer::GetFrameRate() const {
     return fmt_ctx_->streams[video_stream_index_]->avg_frame_rate;
 }
@@ -72,4 +77,5 @@ AVCodecParameters* Demuxer::GetAudioCodecParameters() const {
 
     return nullptr;
 }
+
 

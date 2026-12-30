@@ -1,11 +1,11 @@
 #include "include/telemetry.h"
 #include <fstream>
 #include <filesystem>
-#include <libavutil/avutil.h>
 #include <mutex>
 #include <optional>
 
 extern "C" {
+    #include <libavutil/avutil.h>
     #include <libavformat/avformat.h>
 }
 
