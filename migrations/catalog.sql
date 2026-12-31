@@ -1,4 +1,4 @@
-CREATE TABLE catalog (
+CREATE TABLE IF NOT EXISTS catalog (
     id UUID PRIMARY KEY DEFAULT uuidv7(),
     title VARCHAR(100) NOT NULL,
     "type" TEXT NOT NULL,
@@ -8,6 +8,7 @@ CREATE TABLE catalog (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-ALTER TABLE catalog ADD COLUMN manifest_object_key TEXT;
+ALTER TABLE catalog DROP COLUMN IF EXISTS manifest_object_key;
+ALTER TABLE catalog DROP COLUMN IF EXISTS duration;
+ALTER TABLE catalog DROP COLUMN IF EXISTS status;
 ALTER TABLE catalog ADD COLUMN thumbnail_object_key TEXT;
-ALTER TABLE catalog ADD COLUMN duration bigint;

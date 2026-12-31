@@ -38,7 +38,7 @@ defmodule Vaqike.Catalog.V1.MediaItem do
 
   field :id, 1, type: :string
   field :title, 2, type: :string
-  field :type, 3, type: Vaqike.Catalog.V1.MediaType, enum: true
+  field :catalog_id, 3, type: :string, json_name: "catalogId"
   field :status, 4, type: Vaqike.Catalog.V1.MediaStatus, enum: true
   field :artist_id, 5, type: :string, json_name: "artistId"
   field :artist_name, 6, type: :string, json_name: "artistName"
@@ -47,15 +47,9 @@ defmodule Vaqike.Catalog.V1.MediaItem do
   field :categories, 9, repeated: true, type: :string
   field :duration, 10, type: Google.Protobuf.Duration
   field :manifest_object_key, 11, type: :string, json_name: "manifestObjectKey"
-
-  field :thumbnail_object_key, 12,
-    proto3_optional: true,
-    type: :string,
-    json_name: "thumbnailObjectKey"
-
-  field :created_at, 13, type: Google.Protobuf.Timestamp, json_name: "createdAt"
-  field :updated_at, 14, type: Google.Protobuf.Timestamp, json_name: "updatedAt"
-  field :error_message, 15, proto3_optional: true, type: :string, json_name: "errorMessage"
+  field :created_at, 12, type: Google.Protobuf.Timestamp, json_name: "createdAt"
+  field :updated_at, 13, type: Google.Protobuf.Timestamp, json_name: "updatedAt"
+  field :error_message, 14, proto3_optional: true, type: :string, json_name: "errorMessage"
 end
 
 defmodule Vaqike.Catalog.V1.CreateMediaItemRequest do
@@ -67,7 +61,7 @@ defmodule Vaqike.Catalog.V1.CreateMediaItemRequest do
     syntax: :proto3
 
   field :title, 1, type: :string
-  field :type, 2, type: Vaqike.Catalog.V1.MediaType, enum: true
+  field :catalog_id, 2, type: :string, json_name: "catalogId"
   field :artist_id, 3, type: :string, json_name: "artistId"
   field :artist_name, 4, type: :string, json_name: "artistName"
   field :album_id, 5, proto3_optional: true, type: :string, json_name: "albumId"
@@ -129,6 +123,7 @@ defmodule Vaqike.Catalog.V1.ListMediaItemsRequest do
 
   field :category_filter, 4, proto3_optional: true, type: :string, json_name: "categoryFilter"
   field :artist_id_filter, 5, proto3_optional: true, type: :string, json_name: "artistIdFilter"
+  field :catalog_id, 6, type: :string, json_name: "catalogId"
 end
 
 defmodule Vaqike.Catalog.V1.ListMediaItemsResponse do
@@ -155,12 +150,7 @@ defmodule Vaqike.Catalog.V1.UpdateMediaStatusRequest do
   field :status, 2, type: Vaqike.Catalog.V1.MediaStatus, enum: true
   field :duration, 3, type: Google.Protobuf.Duration
   field :manifest_object_key, 4, type: :string, json_name: "manifestObjectKey"
-
-  field :thumbnail_object_key, 5,
-    proto3_optional: true,
-    type: :string,
-    json_name: "thumbnailObjectKey"
-
+  field :catalog_id, 5, type: :string, json_name: "catalogId"
   field :error_message, 6, proto3_optional: true, type: :string, json_name: "errorMessage"
 end
 

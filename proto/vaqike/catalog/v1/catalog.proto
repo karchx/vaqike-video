@@ -23,7 +23,7 @@ enum MediaStatus {
 message MediaItem {
   string id = 1; // UUIDv7
   string title = 2;
-  MediaType type = 3;
+  string catalog_id = 3;
   MediaStatus status = 4;
 
   string artist_id = 5;
@@ -38,18 +38,17 @@ message MediaItem {
   // Route from MINIO (e.g "hls/<id>/master.m3u8" or "audio/<id>/source.mp3/4").
   // Only push when status == MEDIA_STATUS_READY
   string manifest_object_key = 11;
-  optional string thumbnail_object_key = 12;
 
-  google.protobuf.Timestamp created_at = 13;
-  google.protobuf.Timestamp updated_at = 14;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
   
-  optional string error_message = 15;
+  optional string error_message = 14;
 }
 
 // RPCs
 message CreateMediaItemRequest {
   string title = 1;
-  MediaType type = 2;
+  string catalog_id = 2;
   string artist_id = 3;
   string artist_name = 4;
   optional string album_id = 5;
@@ -78,6 +77,7 @@ message ListMediaItemsRequest {
   optional MediaType type_filter = 3;
   optional string category_filter = 4;
   optional string artist_id_filter = 5;
+  string catalog_id = 6;
 }
 
 message ListMediaItemsResponse {
@@ -90,7 +90,7 @@ message UpdateMediaStatusRequest {
   MediaStatus status = 2;
   google.protobuf.Duration duration = 3;
   string manifest_object_key = 4;
-  optional string thumbnail_object_key = 5;
+  string catalog_id = 5;
   optional string error_message = 6;
 }
 

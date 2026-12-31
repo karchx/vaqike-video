@@ -32,7 +32,7 @@ type GrpcServer struct {
 }
 
 type Services struct {
-	CatalogSrv catalogv1.CatalogServiceServer
+	EpisodeSrv catalogv1.CatalogServiceServer
 }
 
 func NewGrpcServer(cfg Config, srvs Services, logger *slog.Logger) *GrpcServer {
@@ -44,7 +44,7 @@ func NewGrpcServer(cfg Config, srvs Services, logger *slog.Logger) *GrpcServer {
 	healthSrv := health.NewServer()
 
 	healthpb.RegisterHealthServer(srv, healthSrv)
-	catalogv1.RegisterCatalogServiceServer(srv, srvs.CatalogSrv)
+	catalogv1.RegisterCatalogServiceServer(srv, srvs.EpisodeSrv)
 
 	if cfg.EnableReflection {
 		reflection.Register(srv)

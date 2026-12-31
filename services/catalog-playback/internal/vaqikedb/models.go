@@ -12,11 +12,20 @@ type Catalog struct {
 	ID                 pgtype.UUID
 	Title              string
 	Type               string
-	Status             string
 	IsDeleted          bool
 	CreatedAt          pgtype.Timestamptz
 	UpdatedAt          pgtype.Timestamptz
-	ManifestObjectKey  pgtype.Text
 	ThumbnailObjectKey pgtype.Text
-	Duration           pgtype.Int8
+}
+
+type Episode struct {
+	ID                pgtype.UUID
+	Title             string
+	ManifestObjectKey pgtype.Text
+	Status            string
+	Duration          pgtype.Int8
+	IsDeleted         bool
+	CatalogID         pgtype.UUID
+	CreatedAt         pgtype.Timestamptz
+	UpdatedAt         pgtype.Timestamptz
 }

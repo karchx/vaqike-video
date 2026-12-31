@@ -1,6 +1,6 @@
 -- name: GetCatalog :one
 SELECT * FROM catalog
-WHERE id = $1 
+WHERE id = $1
 AND is_deleted = FALSE
 LIMIT 1;
 
@@ -11,10 +11,10 @@ ORDER BY id DESC;
 
 -- name: CreateCatalog :one
 INSERT INTO catalog (
-    id, title, "type", status, created_at, updated_at
+    title, "type", thumbnail_object_key, created_at, updated_at
 )
 VALUES (
-    $1, $2, $3, $4, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+    $1, $2, $3, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 )
 RETURNING *;
 
@@ -22,10 +22,7 @@ RETURNING *;
 UPDATE catalog
     SET title = $2,
     "type" = $3,
-    status = $4,
-    manifest_object_key = $5,
-    thumbnail_object_key = $6,
-    duration = $7,
+    thumbnail_object_key = $4,
     updated_at = CURRENT_TIMESTAMP
 WHERE id = $1
 RETURNING *;
@@ -35,10 +32,3 @@ UPDATE catalog
     SET is_deleted = $2,
     updated_at = CURRENT_TIMESTAMP
 WHERE id = $1;
-
--- name: UpdateCatalogStatus :one
-UPDATE catalog
-    SET status = $2,
-    updated_at = CURRENT_TIMESTAMP
-WHERE id = $1
-RETURNING *;

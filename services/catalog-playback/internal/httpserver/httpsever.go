@@ -24,9 +24,9 @@ type HttpServer struct {
 	stopOnce sync.Once
 }
 
-func NewHttpServer(cfg Config, logger *slog.Logger) *HttpServer {
+func NewHttpServer(cfg Config, handler *Handlers, logger *slog.Logger) *HttpServer {
 	r := chi.NewRouter()
-	RegisterRoutes(r)
+	handler.RegisterRoutes(r)
 
 	srv := &http.Server{
 		Addr:         cfg.Addr,

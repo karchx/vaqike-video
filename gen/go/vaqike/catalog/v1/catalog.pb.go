@@ -132,7 +132,7 @@ type MediaItem struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	Id         string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"` // UUIDv7
 	Title      string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	Type       MediaType              `protobuf:"varint,3,opt,name=type,proto3,enum=vaqike.catalog.v1.MediaType" json:"type,omitempty"`
+	CatalogId  string                 `protobuf:"bytes,3,opt,name=catalog_id,json=catalogId,proto3" json:"catalog_id,omitempty"`
 	Status     MediaStatus            `protobuf:"varint,4,opt,name=status,proto3,enum=vaqike.catalog.v1.MediaStatus" json:"status,omitempty"`
 	ArtistId   string                 `protobuf:"bytes,5,opt,name=artist_id,json=artistId,proto3" json:"artist_id,omitempty"`
 	ArtistName string                 `protobuf:"bytes,6,opt,name=artist_name,json=artistName,proto3" json:"artist_name,omitempty"`
@@ -143,13 +143,12 @@ type MediaItem struct {
 	Duration *durationpb.Duration `protobuf:"bytes,10,opt,name=duration,proto3" json:"duration,omitempty"`
 	// Route from MINIO (e.g "hls/<id>/master.m3u8" or "audio/<id>/source.mp3/4").
 	// Only push when status == MEDIA_STATUS_READY
-	ManifestObjectKey  string                 `protobuf:"bytes,11,opt,name=manifest_object_key,json=manifestObjectKey,proto3" json:"manifest_object_key,omitempty"`
-	ThumbnailObjectKey *string                `protobuf:"bytes,12,opt,name=thumbnail_object_key,json=thumbnailObjectKey,proto3,oneof" json:"thumbnail_object_key,omitempty"`
-	CreatedAt          *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt          *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	ErrorMessage       *string                `protobuf:"bytes,15,opt,name=error_message,json=errorMessage,proto3,oneof" json:"error_message,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	ManifestObjectKey string                 `protobuf:"bytes,11,opt,name=manifest_object_key,json=manifestObjectKey,proto3" json:"manifest_object_key,omitempty"`
+	CreatedAt         *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt         *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	ErrorMessage      *string                `protobuf:"bytes,14,opt,name=error_message,json=errorMessage,proto3,oneof" json:"error_message,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *MediaItem) Reset() {
@@ -196,11 +195,11 @@ func (x *MediaItem) GetTitle() string {
 	return ""
 }
 
-func (x *MediaItem) GetType() MediaType {
+func (x *MediaItem) GetCatalogId() string {
 	if x != nil {
-		return x.Type
+		return x.CatalogId
 	}
-	return MediaType_MEDIA_TYPE_UNSPECIFIED
+	return ""
 }
 
 func (x *MediaItem) GetStatus() MediaStatus {
@@ -259,13 +258,6 @@ func (x *MediaItem) GetManifestObjectKey() string {
 	return ""
 }
 
-func (x *MediaItem) GetThumbnailObjectKey() string {
-	if x != nil && x.ThumbnailObjectKey != nil {
-		return *x.ThumbnailObjectKey
-	}
-	return ""
-}
-
 func (x *MediaItem) GetCreatedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.CreatedAt
@@ -291,7 +283,7 @@ func (x *MediaItem) GetErrorMessage() string {
 type CreateMediaItemRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Title         string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
-	Type          MediaType              `protobuf:"varint,2,opt,name=type,proto3,enum=vaqike.catalog.v1.MediaType" json:"type,omitempty"`
+	CatalogId     string                 `protobuf:"bytes,2,opt,name=catalog_id,json=catalogId,proto3" json:"catalog_id,omitempty"`
 	ArtistId      string                 `protobuf:"bytes,3,opt,name=artist_id,json=artistId,proto3" json:"artist_id,omitempty"`
 	ArtistName    string                 `protobuf:"bytes,4,opt,name=artist_name,json=artistName,proto3" json:"artist_name,omitempty"`
 	AlbumId       *string                `protobuf:"bytes,5,opt,name=album_id,json=albumId,proto3,oneof" json:"album_id,omitempty"`
@@ -339,11 +331,11 @@ func (x *CreateMediaItemRequest) GetTitle() string {
 	return ""
 }
 
-func (x *CreateMediaItemRequest) GetType() MediaType {
+func (x *CreateMediaItemRequest) GetCatalogId() string {
 	if x != nil {
-		return x.Type
+		return x.CatalogId
 	}
-	return MediaType_MEDIA_TYPE_UNSPECIFIED
+	return ""
 }
 
 func (x *CreateMediaItemRequest) GetArtistId() string {
@@ -536,6 +528,7 @@ type ListMediaItemsRequest struct {
 	TypeFilter     *MediaType             `protobuf:"varint,3,opt,name=type_filter,json=typeFilter,proto3,enum=vaqike.catalog.v1.MediaType,oneof" json:"type_filter,omitempty"`
 	CategoryFilter *string                `protobuf:"bytes,4,opt,name=category_filter,json=categoryFilter,proto3,oneof" json:"category_filter,omitempty"`
 	ArtistIdFilter *string                `protobuf:"bytes,5,opt,name=artist_id_filter,json=artistIdFilter,proto3,oneof" json:"artist_id_filter,omitempty"`
+	CatalogId      string                 `protobuf:"bytes,6,opt,name=catalog_id,json=catalogId,proto3" json:"catalog_id,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -605,6 +598,13 @@ func (x *ListMediaItemsRequest) GetArtistIdFilter() string {
 	return ""
 }
 
+func (x *ListMediaItemsRequest) GetCatalogId() string {
+	if x != nil {
+		return x.CatalogId
+	}
+	return ""
+}
+
 type ListMediaItemsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Items         []*MediaItem           `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
@@ -658,15 +658,15 @@ func (x *ListMediaItemsResponse) GetNextPageToken() string {
 }
 
 type UpdateMediaStatusRequest struct {
-	state              protoimpl.MessageState `protogen:"open.v1"`
-	Id                 string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Status             MediaStatus            `protobuf:"varint,2,opt,name=status,proto3,enum=vaqike.catalog.v1.MediaStatus" json:"status,omitempty"`
-	Duration           *durationpb.Duration   `protobuf:"bytes,3,opt,name=duration,proto3" json:"duration,omitempty"`
-	ManifestObjectKey  string                 `protobuf:"bytes,4,opt,name=manifest_object_key,json=manifestObjectKey,proto3" json:"manifest_object_key,omitempty"`
-	ThumbnailObjectKey *string                `protobuf:"bytes,5,opt,name=thumbnail_object_key,json=thumbnailObjectKey,proto3,oneof" json:"thumbnail_object_key,omitempty"`
-	ErrorMessage       *string                `protobuf:"bytes,6,opt,name=error_message,json=errorMessage,proto3,oneof" json:"error_message,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Id                string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Status            MediaStatus            `protobuf:"varint,2,opt,name=status,proto3,enum=vaqike.catalog.v1.MediaStatus" json:"status,omitempty"`
+	Duration          *durationpb.Duration   `protobuf:"bytes,3,opt,name=duration,proto3" json:"duration,omitempty"`
+	ManifestObjectKey string                 `protobuf:"bytes,4,opt,name=manifest_object_key,json=manifestObjectKey,proto3" json:"manifest_object_key,omitempty"`
+	CatalogId         string                 `protobuf:"bytes,5,opt,name=catalog_id,json=catalogId,proto3" json:"catalog_id,omitempty"`
+	ErrorMessage      *string                `protobuf:"bytes,6,opt,name=error_message,json=errorMessage,proto3,oneof" json:"error_message,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *UpdateMediaStatusRequest) Reset() {
@@ -727,9 +727,9 @@ func (x *UpdateMediaStatusRequest) GetManifestObjectKey() string {
 	return ""
 }
 
-func (x *UpdateMediaStatusRequest) GetThumbnailObjectKey() string {
-	if x != nil && x.ThumbnailObjectKey != nil {
-		return *x.ThumbnailObjectKey
+func (x *UpdateMediaStatusRequest) GetCatalogId() string {
+	if x != nil {
+		return x.CatalogId
 	}
 	return ""
 }
@@ -885,11 +885,12 @@ var File_vaqike_catalog_v1_catalog_proto protoreflect.FileDescriptor
 
 const file_vaqike_catalog_v1_catalog_proto_rawDesc = "" +
 	"\n" +
-	"\x1fvaqike/catalog/v1/catalog.proto\x12\x11vaqike.catalog.v1\x1a\x1egoogle/protobuf/duration.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc5\x05\n" +
+	"\x1fvaqike/catalog/v1/catalog.proto\x12\x11vaqike.catalog.v1\x1a\x1egoogle/protobuf/duration.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe2\x04\n" +
 	"\tMediaItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
-	"\x05title\x18\x02 \x01(\tR\x05title\x120\n" +
-	"\x04type\x18\x03 \x01(\x0e2\x1c.vaqike.catalog.v1.MediaTypeR\x04type\x126\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1d\n" +
+	"\n" +
+	"catalog_id\x18\x03 \x01(\tR\tcatalogId\x126\n" +
 	"\x06status\x18\x04 \x01(\x0e2\x1e.vaqike.catalog.v1.MediaStatusR\x06status\x12\x1b\n" +
 	"\tartist_id\x18\x05 \x01(\tR\bartistId\x12\x1f\n" +
 	"\vartist_name\x18\x06 \x01(\tR\n" +
@@ -902,20 +903,19 @@ const file_vaqike_catalog_v1_catalog_proto_rawDesc = "" +
 	"categories\x125\n" +
 	"\bduration\x18\n" +
 	" \x01(\v2\x19.google.protobuf.DurationR\bduration\x12.\n" +
-	"\x13manifest_object_key\x18\v \x01(\tR\x11manifestObjectKey\x125\n" +
-	"\x14thumbnail_object_key\x18\f \x01(\tH\x02R\x12thumbnailObjectKey\x88\x01\x01\x129\n" +
+	"\x13manifest_object_key\x18\v \x01(\tR\x11manifestObjectKey\x129\n" +
 	"\n" +
-	"created_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"created_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12(\n" +
-	"\rerror_message\x18\x0f \x01(\tH\x03R\ferrorMessage\x88\x01\x01B\v\n" +
+	"updated_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12(\n" +
+	"\rerror_message\x18\x0e \x01(\tH\x02R\ferrorMessage\x88\x01\x01B\v\n" +
 	"\t_album_idB\x0e\n" +
-	"\f_album_titleB\x17\n" +
-	"\x15_thumbnail_object_keyB\x10\n" +
-	"\x0e_error_message\"\xc4\x02\n" +
+	"\f_album_titleB\x10\n" +
+	"\x0e_error_message\"\xb1\x02\n" +
 	"\x16CreateMediaItemRequest\x12\x14\n" +
-	"\x05title\x18\x01 \x01(\tR\x05title\x120\n" +
-	"\x04type\x18\x02 \x01(\x0e2\x1c.vaqike.catalog.v1.MediaTypeR\x04type\x12\x1b\n" +
+	"\x05title\x18\x01 \x01(\tR\x05title\x12\x1d\n" +
+	"\n" +
+	"catalog_id\x18\x02 \x01(\tR\tcatalogId\x12\x1b\n" +
 	"\tartist_id\x18\x03 \x01(\tR\bartistId\x12\x1f\n" +
 	"\vartist_name\x18\x04 \x01(\tR\n" +
 	"artistName\x12\x1e\n" +
@@ -935,7 +935,7 @@ const file_vaqike_catalog_v1_catalog_proto_rawDesc = "" +
 	"\x13GetMediaItemRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"H\n" +
 	"\x14GetMediaItemResponse\x120\n" +
-	"\x04item\x18\x01 \x01(\v2\x1c.vaqike.catalog.v1.MediaItemR\x04item\"\xad\x02\n" +
+	"\x04item\x18\x01 \x01(\v2\x1c.vaqike.catalog.v1.MediaItemR\x04item\"\xcc\x02\n" +
 	"\x15ListMediaItemsRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
@@ -943,21 +943,23 @@ const file_vaqike_catalog_v1_catalog_proto_rawDesc = "" +
 	"\vtype_filter\x18\x03 \x01(\x0e2\x1c.vaqike.catalog.v1.MediaTypeH\x00R\n" +
 	"typeFilter\x88\x01\x01\x12,\n" +
 	"\x0fcategory_filter\x18\x04 \x01(\tH\x01R\x0ecategoryFilter\x88\x01\x01\x12-\n" +
-	"\x10artist_id_filter\x18\x05 \x01(\tH\x02R\x0eartistIdFilter\x88\x01\x01B\x0e\n" +
+	"\x10artist_id_filter\x18\x05 \x01(\tH\x02R\x0eartistIdFilter\x88\x01\x01\x12\x1d\n" +
+	"\n" +
+	"catalog_id\x18\x06 \x01(\tR\tcatalogIdB\x0e\n" +
 	"\f_type_filterB\x12\n" +
 	"\x10_category_filterB\x13\n" +
 	"\x11_artist_id_filter\"t\n" +
 	"\x16ListMediaItemsResponse\x122\n" +
 	"\x05items\x18\x01 \x03(\v2\x1c.vaqike.catalog.v1.MediaItemR\x05items\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xd5\x02\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xa4\x02\n" +
 	"\x18UpdateMediaStatusRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x126\n" +
 	"\x06status\x18\x02 \x01(\x0e2\x1e.vaqike.catalog.v1.MediaStatusR\x06status\x125\n" +
 	"\bduration\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\bduration\x12.\n" +
-	"\x13manifest_object_key\x18\x04 \x01(\tR\x11manifestObjectKey\x125\n" +
-	"\x14thumbnail_object_key\x18\x05 \x01(\tH\x00R\x12thumbnailObjectKey\x88\x01\x01\x12(\n" +
-	"\rerror_message\x18\x06 \x01(\tH\x01R\ferrorMessage\x88\x01\x01B\x17\n" +
-	"\x15_thumbnail_object_keyB\x10\n" +
+	"\x13manifest_object_key\x18\x04 \x01(\tR\x11manifestObjectKey\x12\x1d\n" +
+	"\n" +
+	"catalog_id\x18\x05 \x01(\tR\tcatalogId\x12(\n" +
+	"\rerror_message\x18\x06 \x01(\tH\x00R\ferrorMessage\x88\x01\x01B\x10\n" +
 	"\x0e_error_message\"M\n" +
 	"\x19UpdateMediaStatusResponse\x120\n" +
 	"\x04item\x18\x01 \x01(\v2\x1c.vaqike.catalog.v1.MediaItemR\x04item\"\x8b\x01\n" +
@@ -1018,37 +1020,35 @@ var file_vaqike_catalog_v1_catalog_proto_goTypes = []any{
 	(*fieldmaskpb.FieldMask)(nil),       // 15: google.protobuf.FieldMask
 }
 var file_vaqike_catalog_v1_catalog_proto_depIdxs = []int32{
-	0,  // 0: vaqike.catalog.v1.MediaItem.type:type_name -> vaqike.catalog.v1.MediaType
-	1,  // 1: vaqike.catalog.v1.MediaItem.status:type_name -> vaqike.catalog.v1.MediaStatus
-	13, // 2: vaqike.catalog.v1.MediaItem.duration:type_name -> google.protobuf.Duration
-	14, // 3: vaqike.catalog.v1.MediaItem.created_at:type_name -> google.protobuf.Timestamp
-	14, // 4: vaqike.catalog.v1.MediaItem.updated_at:type_name -> google.protobuf.Timestamp
-	0,  // 5: vaqike.catalog.v1.CreateMediaItemRequest.type:type_name -> vaqike.catalog.v1.MediaType
-	2,  // 6: vaqike.catalog.v1.CreateMediaItemResponse.item:type_name -> vaqike.catalog.v1.MediaItem
-	2,  // 7: vaqike.catalog.v1.GetMediaItemResponse.item:type_name -> vaqike.catalog.v1.MediaItem
-	0,  // 8: vaqike.catalog.v1.ListMediaItemsRequest.type_filter:type_name -> vaqike.catalog.v1.MediaType
-	2,  // 9: vaqike.catalog.v1.ListMediaItemsResponse.items:type_name -> vaqike.catalog.v1.MediaItem
-	1,  // 10: vaqike.catalog.v1.UpdateMediaStatusRequest.status:type_name -> vaqike.catalog.v1.MediaStatus
-	13, // 11: vaqike.catalog.v1.UpdateMediaStatusRequest.duration:type_name -> google.protobuf.Duration
-	2,  // 12: vaqike.catalog.v1.UpdateMediaStatusResponse.item:type_name -> vaqike.catalog.v1.MediaItem
-	2,  // 13: vaqike.catalog.v1.UpdateMediaMetadataRequest.item:type_name -> vaqike.catalog.v1.MediaItem
-	15, // 14: vaqike.catalog.v1.UpdateMediaMetadataRequest.update_mask:type_name -> google.protobuf.FieldMask
-	2,  // 15: vaqike.catalog.v1.UpdateMediaMetadataResponse.item:type_name -> vaqike.catalog.v1.MediaItem
-	3,  // 16: vaqike.catalog.v1.CatalogService.CreateMediaItem:input_type -> vaqike.catalog.v1.CreateMediaItemRequest
-	5,  // 17: vaqike.catalog.v1.CatalogService.GetMediaItem:input_type -> vaqike.catalog.v1.GetMediaItemRequest
-	7,  // 18: vaqike.catalog.v1.CatalogService.ListMediaItems:input_type -> vaqike.catalog.v1.ListMediaItemsRequest
-	11, // 19: vaqike.catalog.v1.CatalogService.UpdateMediaMetadata:input_type -> vaqike.catalog.v1.UpdateMediaMetadataRequest
-	9,  // 20: vaqike.catalog.v1.CatalogService.UpdateMediaStatus:input_type -> vaqike.catalog.v1.UpdateMediaStatusRequest
-	4,  // 21: vaqike.catalog.v1.CatalogService.CreateMediaItem:output_type -> vaqike.catalog.v1.CreateMediaItemResponse
-	6,  // 22: vaqike.catalog.v1.CatalogService.GetMediaItem:output_type -> vaqike.catalog.v1.GetMediaItemResponse
-	8,  // 23: vaqike.catalog.v1.CatalogService.ListMediaItems:output_type -> vaqike.catalog.v1.ListMediaItemsResponse
-	12, // 24: vaqike.catalog.v1.CatalogService.UpdateMediaMetadata:output_type -> vaqike.catalog.v1.UpdateMediaMetadataResponse
-	10, // 25: vaqike.catalog.v1.CatalogService.UpdateMediaStatus:output_type -> vaqike.catalog.v1.UpdateMediaStatusResponse
-	21, // [21:26] is the sub-list for method output_type
-	16, // [16:21] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	1,  // 0: vaqike.catalog.v1.MediaItem.status:type_name -> vaqike.catalog.v1.MediaStatus
+	13, // 1: vaqike.catalog.v1.MediaItem.duration:type_name -> google.protobuf.Duration
+	14, // 2: vaqike.catalog.v1.MediaItem.created_at:type_name -> google.protobuf.Timestamp
+	14, // 3: vaqike.catalog.v1.MediaItem.updated_at:type_name -> google.protobuf.Timestamp
+	2,  // 4: vaqike.catalog.v1.CreateMediaItemResponse.item:type_name -> vaqike.catalog.v1.MediaItem
+	2,  // 5: vaqike.catalog.v1.GetMediaItemResponse.item:type_name -> vaqike.catalog.v1.MediaItem
+	0,  // 6: vaqike.catalog.v1.ListMediaItemsRequest.type_filter:type_name -> vaqike.catalog.v1.MediaType
+	2,  // 7: vaqike.catalog.v1.ListMediaItemsResponse.items:type_name -> vaqike.catalog.v1.MediaItem
+	1,  // 8: vaqike.catalog.v1.UpdateMediaStatusRequest.status:type_name -> vaqike.catalog.v1.MediaStatus
+	13, // 9: vaqike.catalog.v1.UpdateMediaStatusRequest.duration:type_name -> google.protobuf.Duration
+	2,  // 10: vaqike.catalog.v1.UpdateMediaStatusResponse.item:type_name -> vaqike.catalog.v1.MediaItem
+	2,  // 11: vaqike.catalog.v1.UpdateMediaMetadataRequest.item:type_name -> vaqike.catalog.v1.MediaItem
+	15, // 12: vaqike.catalog.v1.UpdateMediaMetadataRequest.update_mask:type_name -> google.protobuf.FieldMask
+	2,  // 13: vaqike.catalog.v1.UpdateMediaMetadataResponse.item:type_name -> vaqike.catalog.v1.MediaItem
+	3,  // 14: vaqike.catalog.v1.CatalogService.CreateMediaItem:input_type -> vaqike.catalog.v1.CreateMediaItemRequest
+	5,  // 15: vaqike.catalog.v1.CatalogService.GetMediaItem:input_type -> vaqike.catalog.v1.GetMediaItemRequest
+	7,  // 16: vaqike.catalog.v1.CatalogService.ListMediaItems:input_type -> vaqike.catalog.v1.ListMediaItemsRequest
+	11, // 17: vaqike.catalog.v1.CatalogService.UpdateMediaMetadata:input_type -> vaqike.catalog.v1.UpdateMediaMetadataRequest
+	9,  // 18: vaqike.catalog.v1.CatalogService.UpdateMediaStatus:input_type -> vaqike.catalog.v1.UpdateMediaStatusRequest
+	4,  // 19: vaqike.catalog.v1.CatalogService.CreateMediaItem:output_type -> vaqike.catalog.v1.CreateMediaItemResponse
+	6,  // 20: vaqike.catalog.v1.CatalogService.GetMediaItem:output_type -> vaqike.catalog.v1.GetMediaItemResponse
+	8,  // 21: vaqike.catalog.v1.CatalogService.ListMediaItems:output_type -> vaqike.catalog.v1.ListMediaItemsResponse
+	12, // 22: vaqike.catalog.v1.CatalogService.UpdateMediaMetadata:output_type -> vaqike.catalog.v1.UpdateMediaMetadataResponse
+	10, // 23: vaqike.catalog.v1.CatalogService.UpdateMediaStatus:output_type -> vaqike.catalog.v1.UpdateMediaStatusResponse
+	19, // [19:24] is the sub-list for method output_type
+	14, // [14:19] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_vaqike_catalog_v1_catalog_proto_init() }

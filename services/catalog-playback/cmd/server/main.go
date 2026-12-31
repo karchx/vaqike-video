@@ -47,18 +47,20 @@ func run(ctx context.Context, logger *slog.Logger) error {
 		return fmt.Errorf("Error connection to MINIO %w", err)
 	}
 
+	episodesService := service.NewEpisodesService(db, minioClient, logger)
 	catalogService := service.NewCatalogService(db, minioClient, logger)
+	handlers := httpserver.NewHandlers(catalogService)
 
 	grpcSrv := grpcserver.NewGrpcServer(grpcserver.Config{
 		Addr:             ":50051",
 		ShutdownTimeout:  10 * time.Second,
 		EnableReflection: os.Getenv("APP_ENV") != "prod",
-	}, grpcserver.Services{CatalogSrv: catalogService}, logger)
+	}, grpcserver.Services{EpisodeSrv: episodesService}, logger)
 
 	httpSrv := httpserver.NewHttpServer(httpserver.Config{
 		Addr:           ":3000",
 		ShutdownPeriod: 15 * time.Second,
-	}, logger)
+	}, handlers, logger)
 
 	g, gCtx := errgroup.WithContext(ctx)
 	g.Go(func() error {
