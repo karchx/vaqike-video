@@ -3,6 +3,8 @@ module github.com/karchx/vaqike/services/catalog-playback
 go 1.27.5
 
 require (
+	github.com/go-chi/chi v1.5.5
+	github.com/go-chi/chi/v5 v5.5.0
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/karchx/vaqike/gen/go v0.0.0-00010101000000-000000000000

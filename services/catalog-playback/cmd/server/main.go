@@ -4,23 +4,18 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"net"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	catalogv1 "github.com/karchx/vaqike/gen/go/vaqike/catalog/v1"
+	"github.com/karchx/vaqike/services/catalog-playback/internal/grpcserver"
+	"github.com/karchx/vaqike/services/catalog-playback/internal/httpserver"
 	"github.com/karchx/vaqike/services/catalog-playback/internal/service"
 	"github.com/karchx/vaqike/services/catalog-playback/internal/storage"
 	"github.com/karchx/vaqike/services/catalog-playback/internal/vaqikedb"
 	"golang.org/x/sync/errgroup"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/health"
-	"google.golang.org/grpc/reflection"
-
-	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 )
 
 func main() {
@@ -54,49 +49,23 @@ func run(ctx context.Context, logger *slog.Logger) error {
 
 	catalogService := service.NewCatalogService(db, minioClient, logger)
 
-	grpcSrv := grpc.NewServer()
-	healthServer := health.NewServer()
-	healthpb.RegisterHealthServer(grpcSrv, healthServer)
-	catalogv1.RegisterCatalogServiceServer(grpcSrv, catalogService)
+	grpcSrv := grpcserver.NewGrpcServer(grpcserver.Config{
+		Addr:             ":50051",
+		ShutdownTimeout:  10 * time.Second,
+		EnableReflection: os.Getenv("APP_ENV") != "prod",
+	}, grpcserver.Services{CatalogSrv: catalogService}, logger)
 
-	if os.Getenv("APP_ENV") != "prod" {
-		reflection.Register(grpcSrv)
-	}
+	httpSrv := httpserver.NewHttpServer(httpserver.Config{
+		Addr:           ":3000",
+		ShutdownPeriod: 15 * time.Second,
+	}, logger)
 
 	g, gCtx := errgroup.WithContext(ctx)
-
 	g.Go(func() error {
-		lis, err := net.Listen("tcp", ":50051")
-		if err != nil {
-			return err
-		}
-		logger.Info("initialize grpc service", "addr", "50051")
-		healthServer.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
-		healthServer.SetServingStatus(catalogv1.CatalogService_ServiceDesc.ServiceName, healthpb.HealthCheckResponse_SERVING)
-
-		return grpcSrv.Serve(lis)
+		return grpcSrv.Start(gCtx)
 	})
-
 	g.Go(func() error {
-		<-gCtx.Done()
-		healthServer.Shutdown()
-		logger.Info("Shutdown services...")
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-
-		grpcDone := make(chan struct{})
-		go func() {
-			grpcSrv.GracefulStop()
-			close(grpcDone)
-		}()
-
-		select {
-		case <-grpcDone:
-		case <-shutdownCtx.Done():
-			logger.Warn("gRPC graceful stop timeout out, forcing stop")
-			grpcSrv.Stop()
-		}
-		return nil
+		return httpSrv.Start(gCtx)
 	})
 
 	return g.Wait()
